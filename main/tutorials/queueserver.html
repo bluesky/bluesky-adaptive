@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Asynchronous Optimization with Bluesky Queueserver &#8212; Bluesky Adaptive 1.0.2.dev28 documentation</title>
+    <title>Asynchronous Optimization with Bluesky Queueserver &#8212; Bluesky Adaptive 1.0.2.dev29 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=c6df1164"></script>
+    <script src="../_static/documentation_options.js?v=62a7957d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -423,7 +423,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev28" />
+  <meta name="docsearch:version" content="1.0.2.dev29" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -969,9 +969,7 @@ docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> 
 <p>Once the containers are up, proceed with the tutorial below.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
-
-<span class="kn">from</span><span class="w"> </span><span class="nn">bluesky_queueserver_api.zmq</span><span class="w"> </span><span class="kn">import</span> <span class="n">REManagerAPI</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">bluesky_queueserver_api.zmq</span><span class="w"> </span><span class="kn">import</span> <span class="n">REManagerAPI</span>
 
 <span class="n">RM</span> <span class="o">=</span> <span class="n">REManagerAPI</span><span class="p">(</span><span class="n">zmq_control_addr</span><span class="o">=</span><span class="s2">"tcp://localhost:60615"</span><span class="p">)</span>
 <span class="n">RM</span><span class="o">.</span><span class="n">environment_open</span><span class="p">()</span>
@@ -1038,8 +1036,14 @@ Worker environment exists: True
         <span class="n">plan_args</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
 
     <span class="c1"># This plan scans the input sequence in order. Plans that reorder points must</span>
-    <span class="c1"># construct this ID list after reordering.</span>
-    <span class="n">_md</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"blop_suggestions"</span><span class="p">:</span> <span class="n">suggestions</span><span class="p">,</span> <span class="s2">"blop_acquisition_order"</span><span class="p">:</span> <span class="p">[</span><span class="n">s</span><span class="p">[</span><span class="s2">"_id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">suggestions</span><span class="p">]}</span>
+    <span class="c1"># construct this ID list after reordering. TiledRunPoller reads it from</span>
+    <span class="c1"># start["bluesky-adaptive"]["acquisition_order"].</span>
+    <span class="n">acquisition_order</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span><span class="p">[</span><span class="s2">"_id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">suggestions</span><span class="p">]</span>
+    <span class="n">_md</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"blop_suggestions"</span><span class="p">:</span> <span class="n">suggestions</span><span class="p">,</span>
+        <span class="s2">"blop_acquisition_order"</span><span class="p">:</span> <span class="n">acquisition_order</span><span class="p">,</span>
+        <span class="s2">"bluesky-adaptive"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"acquisition_order"</span><span class="p">:</span> <span class="n">acquisition_order</span><span class="p">},</span>
+    <span class="p">}</span>
     <span class="k">if</span> <span class="n">md</span><span class="p">:</span>
         <span class="n">_md</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">md</span><span class="p">)</span>
 
@@ -1050,7 +1054,7 @@ Worker environment exists: True
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">is_re_worker_active()</span></code> gates code that should only run inside the queueserver worker</p></li>
 <li><p>The ZMQ publisher sends all run documents to the proxy for external consumption</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">default_acquire</span></code> is a simple plan that wraps Bluesky’s <code class="docutils literal notranslate"><span class="pre">list_scan</span></code> — it moves actuators to each suggested position and reads sensors</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">default_acquire</span></code> is a simple plan that wraps Bluesky’s <code class="docutils literal notranslate"><span class="pre">list_scan</span></code> — it moves actuators to each suggested position, reads sensors, and records the suggestion IDs in scan order as <code class="docutils literal notranslate"><span class="pre">start[&quot;bluesky-adaptive&quot;][&quot;acquisition_order&quot;]</span></code>, like Bluesky Adaptive’s own <code class="docutils literal notranslate"><span class="pre">default_acquire</span></code></p></li>
 </ul>
 </section>
 <section id="connecting-to-tiled">
@@ -1091,7 +1095,7 @@ Worker environment exists: True
 <div class="cell_output docutils container">
 <div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>/home/runner/work/bluesky-adaptive/bluesky-adaptive/.pixi/envs/docs/lib/python3.14/site-packages/torch/jit/_script.py:1485: FutureWarning: `torch.jit.script` is not supported in Python 3.14+ and may break. Please switch to `torch.compile` or `torch.export`.
   warnings.warn(
-[INFO 11-28 19:47:16] ax.storage.sqa_store.with_db_settings_base: Ax SQL storage initialized with SQLAlchemy 2.1.9
+[INFO 11-28 20:03:33] ax.storage.sqa_store.with_db_settings_base: Ax SQL storage initialized with SQLAlchemy 2.1.9
 </pre></div>
 </div>
 </div>
@@ -1099,52 +1103,22 @@ Worker environment exists: True
 </section>
 <section id="writing-the-evaluation-function">
 <h2>Writing the Evaluation Function<a class="headerlink" href="#writing-the-evaluation-function" title="Link to this heading">#</a></h2>
-<p>The runner calls the evaluation function in a background thread right after it submits each plan. It passes the plan’s queue item UID, which the RE Manager returns when the plan is added to the queue, as <code class="docutils literal notranslate"><span class="pre">uid</span></code>, together with the submitted suggestions. The evaluation function returns a sequence of outcome mappings; each must contain the objective value(s) and an <code class="docutils literal notranslate"><span class="pre">_id</span></code>. This evaluator uses the run’s <code class="docutils literal notranslate"><span class="pre">blop_acquisition_order</span></code> to align detector values with IDs.</p>
-<p>Because the plan may still be queued or running when the evaluation function is called, the evaluator owns waiting for the data, selecting the run, and detecting failures. bluesky-queueserver 0.0.26 and newer record the queue item UID in the start document of every run the item opens, as <code class="docutils literal notranslate"><span class="pre">start[&quot;queue_server&quot;][&quot;queue_item_uid&quot;]</span></code>, so this evaluator polls Tiled for such a run with a stop document and raises if the run did not succeed. With an older RE Manager, poll <code class="docutils literal notranslate"><span class="pre">RM.history_get()</span></code> until the item’s entry appears instead, then look up the runs listed in its <code class="docutils literal notranslate"><span class="pre">result[&quot;run_uids&quot;]</span></code>. Keep the wait bounded: <code class="docutils literal notranslate"><span class="pre">agent.stop()</span></code> takes effect only after the in-flight evaluation returns.</p>
+<p>The runner calls the evaluation function in a background thread right after it submits each plan. It passes the plan’s queue item UID, which the RE Manager returns when the plan is added to the queue, as <code class="docutils literal notranslate"><span class="pre">uid</span></code>, together with the submitted suggestions. The evaluation function returns a sequence of outcome mappings; each must contain the objective value(s) and an <code class="docutils literal notranslate"><span class="pre">_id</span></code>.</p>
+<p>Because the plan may still be queued or running when the evaluation function is called, the evaluation function owns waiting for the data, selecting the run, and detecting failures. bluesky-queueserver 0.0.26 and newer record the queue item UID in the start document of every run the item opens, as <code class="docutils literal notranslate"><span class="pre">start[&quot;queue_server&quot;][&quot;queue_item_uid&quot;]</span></code>. <code class="docutils literal notranslate"><span class="pre">TiledQueueItemRuns.resolve</span></code> searches Tiled for those runs, waits until the item’s run has a stop document, and returns the run’s UID; it raises if the run did not succeed or the item ended without opening a run. With an older RE Manager, poll <code class="docutils literal notranslate"><span class="pre">RM.history_get()</span></code> until the item’s entry appears instead, then look up the runs listed in its <code class="docutils literal notranslate"><span class="pre">result[&quot;run_uids&quot;]</span></code>. Keep the wait bounded: <code class="docutils literal notranslate"><span class="pre">agent.stop()</span></code> takes effect only after the in-flight evaluation returns, and <code class="docutils literal notranslate"><span class="pre">resolve</span></code> raises <code class="docutils literal notranslate"><span class="pre">TimeoutError</span></code> if the run has no stop document <code class="docutils literal notranslate"><span class="pre">timeout</span></code> seconds after the item finished.</p>
+<p>The rest of the evaluation function comes from the evaluation helpers, so the only tutorial-specific code is <code class="docutils literal notranslate"><span class="pre">himmelblau</span></code>, which computes the objective from one suggestion’s data. <code class="docutils literal notranslate"><span class="pre">per_run</span></code> passes the run UID from <code class="docutils literal notranslate"><span class="pre">resolve</span></code> on to <code class="docutils literal notranslate"><span class="pre">per_suggestion</span></code>, which fetches the run’s data with <code class="docutils literal notranslate"><span class="pre">TiledRunPoller</span></code>, applies <code class="docutils literal notranslate"><span class="pre">himmelblau</span></code> to each suggestion’s row, and sets each outcome’s <code class="docutils literal notranslate"><span class="pre">_id</span></code>. <code class="docutils literal notranslate"><span class="pre">TiledRunPoller</span></code> keys the run’s <code class="docutils literal notranslate"><span class="pre">&quot;primary&quot;</span></code> rows by suggestion ID using <code class="docutils literal notranslate"><span class="pre">start[&quot;bluesky-adaptive&quot;][&quot;acquisition_order&quot;]</span></code>, which the remote <code class="docutils literal notranslate"><span class="pre">default_acquire</span></code> records.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
-
-<span class="kn">from</span><span class="w"> </span><span class="nn">tiled.client.container</span><span class="w"> </span><span class="kn">import</span> <span class="n">Container</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">tiled.queries</span><span class="w"> </span><span class="kn">import</span> <span class="n">Key</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">bluesky_adaptive.evaluation</span><span class="w"> </span><span class="kn">import</span> <span class="n">per_run</span><span class="p">,</span> <span class="n">per_suggestion</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">bluesky_adaptive.evaluation.tiled</span><span class="w"> </span><span class="kn">import</span> <span class="n">TiledQueueItemRuns</span><span class="p">,</span> <span class="n">TiledRunPoller</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">HimmelblauEvaluation</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Waits for the queue item's run in Tiled and computes the Himmelblau objective."""</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">himmelblau</span><span class="p">(</span><span class="n">data</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Computes the Himmelblau objective from one suggestion's row of the "primary" stream."""</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"himmelblau"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"himmel_det"</span><span class="p">])}</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tiled_client</span><span class="p">:</span> <span class="n">Container</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">60.0</span><span class="p">,</span> <span class="n">poll_interval</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">):</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">tiled_client</span> <span class="o">=</span> <span class="n">tiled_client</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">timeout</span> <span class="o">=</span> <span class="n">timeout</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">poll_interval</span> <span class="o">=</span> <span class="n">poll_interval</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_wait_for_stopped_run</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">item_uid</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Poll Tiled until a run opened by this queue item has its stop document."""</span>
-        <span class="n">deadline</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">timeout</span>
-        <span class="k">while</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">deadline</span><span class="p">:</span>
-            <span class="n">runs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tiled_client</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">Key</span><span class="p">(</span><span class="s2">"start.queue_server.queue_item_uid"</span><span class="p">)</span> <span class="o">==</span> <span class="n">item_uid</span><span class="p">)</span>
-            <span class="k">for</span> <span class="n">run</span> <span class="ow">in</span> <span class="n">runs</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
-                <span class="k">if</span> <span class="n">run</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"stop"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                    <span class="k">return</span> <span class="n">run</span>
-            <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">poll_interval</span><span class="p">)</span>
-        <span class="k">raise</span> <span class="ne">TimeoutError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"No stopped run for queue item </span><span class="si">{</span><span class="n">item_uid</span><span class="si">!r}</span><span class="s2"> in Tiled after </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">timeout</span><span class="si">}</span><span class="s2">s. Check the queue "</span>
-            <span class="s2">"history for a failed plan and that the ZMQ-Tiled bridge is running."</span>
-        <span class="p">)</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">uid</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">suggestions</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">]:</span>
-        <span class="n">run</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_wait_for_stopped_run</span><span class="p">(</span><span class="n">uid</span><span class="p">)</span>
-        <span class="n">stop</span> <span class="o">=</span> <span class="n">run</span><span class="o">.</span><span class="n">metadata</span><span class="p">[</span><span class="s2">"stop"</span><span class="p">]</span>
-        <span class="k">if</span> <span class="n">stop</span><span class="p">[</span><span class="s2">"exit_status"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"success"</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"Acquisition run </span><span class="si">{</span><span class="n">run</span><span class="o">.</span><span class="n">metadata</span><span class="p">[</span><span class="s1">'start'</span><span class="p">][</span><span class="s1">'uid'</span><span class="p">]</span><span class="si">!r}</span><span class="s2"> ended with status "</span>
-                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">stop</span><span class="p">[</span><span class="s1">'exit_status'</span><span class="p">]</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">stop</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'reason'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'(no reason given)'</span><span class="si">}</span><span class="s2">"</span>
-            <span class="p">)</span>
-        <span class="n">himmel_values</span> <span class="o">=</span> <span class="n">run</span><span class="p">[</span><span class="s2">"primary/himmel_det"</span><span class="p">]</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
-        <span class="n">acquisition_order</span> <span class="o">=</span> <span class="n">run</span><span class="o">.</span><span class="n">metadata</span><span class="p">[</span><span class="s2">"start"</span><span class="p">][</span><span class="s2">"blop_acquisition_order"</span><span class="p">]</span>
-        <span class="k">return</span> <span class="p">[</span>
-            <span class="p">{</span><span class="s2">"_id"</span><span class="p">:</span> <span class="n">suggestion_id</span><span class="p">,</span> <span class="s2">"himmelblau"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">himmel_values</span><span class="p">[</span><span class="n">idx</span><span class="p">])}</span>
-            <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="n">suggestion_id</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">acquisition_order</span><span class="p">)</span>
-        <span class="p">]</span>
+<span class="n">queue_item_runs</span> <span class="o">=</span> <span class="n">TiledQueueItemRuns</span><span class="p">(</span><span class="n">RM</span><span class="p">,</span> <span class="n">tiled_client</span><span class="p">)</span>
+<span class="n">evaluation_function</span> <span class="o">=</span> <span class="n">per_run</span><span class="p">(</span><span class="n">per_suggestion</span><span class="p">(</span><span class="n">himmelblau</span><span class="p">,</span> <span class="n">TiledRunPoller</span><span class="p">(</span><span class="n">tiled_client</span><span class="p">)),</span> <span class="n">queue_item_runs</span><span class="o">.</span><span class="n">resolve</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -1164,7 +1138,7 @@ Worker environment exists: True
     <span class="n">sensors</span><span class="o">=</span><span class="n">sensors</span><span class="p">,</span>
     <span class="n">dofs</span><span class="o">=</span><span class="n">dofs</span><span class="p">,</span>
     <span class="n">objectives</span><span class="o">=</span><span class="n">objectives</span><span class="p">,</span>
-    <span class="n">evaluation_function</span><span class="o">=</span><span class="n">HimmelblauEvaluation</span><span class="p">(</span><span class="n">tiled_client</span><span class="p">),</span>
+    <span class="n">evaluation_function</span><span class="o">=</span><span class="n">evaluation_function</span><span class="p">,</span>
     <span class="n">acquisition_plan</span><span class="o">=</span><span class="s2">"default_acquire"</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
@@ -1179,7 +1153,7 @@ queueserver over HTTP rather than ZMQ.</p>
 </div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>If the plan opens several runs (for example, xpdAcq dark frames), select the measurement run in the evaluator, for example by also checking <code class="docutils literal notranslate"><span class="pre">run.metadata[&quot;start&quot;].get(&quot;dark_frame&quot;)</span></code>.</p>
+<p>If the plan opens several runs, such as a dark run before the measurement run, pass a <code class="docutils literal notranslate"><span class="pre">run_filter</span></code> that selects the measurement run, for example <code class="docutils literal notranslate"><span class="pre">TiledQueueItemRuns(RM,</span> <span class="pre">tiled_client,</span> <span class="pre">run_filter=lambda</span> <span class="pre">start:</span> <span class="pre">not</span> <span class="pre">start.get(&quot;dark_frame&quot;))</span></code>.</p>
 </div>
 </section>
 <section id="running-the-optimization">
@@ -1197,11 +1171,11 @@ queueserver over HTTP rather than ZMQ.</p>
 <span style="color: #000080; text-decoration-color: #000080">│</span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">Actuators  </span>motor1, motor2                                                                                       <span style="color: #000080; text-decoration-color: #000080">│</span>
 <span style="color: #000080; text-decoration-color: #000080">│</span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">Sensors    </span>himmel_det                                                                                           <span style="color: #000080; text-decoration-color: #000080">│</span>
 <span style="color: #000080; text-decoration-color: #000080">│</span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">Iterations </span>10                                                                                                   <span style="color: #000080; text-decoration-color: #000080">│</span>
-<span style="color: #000080; text-decoration-color: #000080">│</span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">Run UID    </span>a464275f-1f98-4b1c-b69b-5f02e85d3106                                                                 <span style="color: #000080; text-decoration-color: #000080">│</span>
+<span style="color: #000080; text-decoration-color: #000080">│</span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">Run UID    </span>39548c7e-9017-46e0-97ac-070e68eb95d4                                                                 <span style="color: #000080; text-decoration-color: #000080">│</span>
 <span style="color: #000080; text-decoration-color: #000080">╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯</span>
 </pre>
-</div><div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>[INFO 11-28 19:47:16] ax.api.client: GenerationStrategy(name='Center+Sobol+MBM:fast', nodes=[CenterGenerationNode(next_node_name='Sobol', use_existing_trials_for_initialization=True), GenerationNode(name='Sobol', generator_specs=[GeneratorSpec(generator_enum=Sobol, generator_key_override=None)], transition_criteria=[MinTrials(transition_to='MBM'), MinTrials(transition_to='MBM')], suggested_experiment_status=ExperimentStatus.INITIALIZATION, pausing_criteria=[MaxTrialsAwaitingData(threshold=5)]), GenerationNode(name='MBM', generator_specs=[GeneratorSpec(generator_enum=BoTorch, generator_key_override=None)], transition_criteria=None, suggested_experiment_status=ExperimentStatus.OPTIMIZATION, pausing_criteria=None)]) chosen based on user input and problem structure.
-[INFO 11-28 19:47:16] ax.api.client: Generated new trial 0 with parameters {'motor1': 0.0, 'motor2': 0.0} using GenerationNode CenterOfSearchSpace.
+</div><div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>[INFO 11-28 20:03:33] ax.api.client: GenerationStrategy(name='Center+Sobol+MBM:fast', nodes=[CenterGenerationNode(next_node_name='Sobol', use_existing_trials_for_initialization=True), GenerationNode(name='Sobol', generator_specs=[GeneratorSpec(generator_enum=Sobol, generator_key_override=None)], transition_criteria=[MinTrials(transition_to='MBM'), MinTrials(transition_to='MBM')], suggested_experiment_status=ExperimentStatus.INITIALIZATION, pausing_criteria=[MaxTrialsAwaitingData(threshold=5)]), GenerationNode(name='MBM', generator_specs=[GeneratorSpec(generator_enum=BoTorch, generator_key_override=None)], transition_criteria=None, suggested_experiment_status=ExperimentStatus.OPTIMIZATION, pausing_criteria=None)]) chosen based on user input and problem structure.
+[INFO 11-28 20:03:33] ax.api.client: Generated new trial 0 with parameters {'motor1': 0.0, 'motor2': 0.0} using GenerationNode CenterOfSearchSpace.
 </pre></div>
 </div>
 </div>
@@ -1226,16 +1200,16 @@ queueserver over HTTP rather than ZMQ.</p>
 Points per iteration : 1
 Total acquisitions   : 10
 Queue item UIDs:
-  ddf9db4d-bdb4-494c-a9b7-abfb4e768c86
-  fdd31fee-ff84-47a2-afd5-3cded8e5fb73
-  d1d2da8e-baca-49fd-a429-32516de64516
-  2bb6bee7-d03d-4f59-bf5b-28d8c2b1db1c
-  cb9ae0a3-b53b-433c-95c0-313ac6d4769b
-  19b70dca-30e9-433a-94c0-2e03019c743c
-  cf27805a-bb95-4726-a7f7-a5b9fd428afe
-  66bb8f93-604a-4b16-a0b8-71c00e299d4a
-  74c23e2c-f343-41dd-ac48-aa6afdb72088
-  e398bac9-b7d4-4ae5-8838-f359574c8a3e
+  c8e8213e-b382-4526-9067-94b02eea0bec
+  f21824c0-a550-48b8-8234-8c7b384bc06b
+  75abccff-7471-4aff-b644-f6ede5cf47f2
+  7600e9be-0bf2-4968-94ec-07710e84a991
+  603ed4bb-5bbf-4126-a821-2dcdb7f376cc
+  c3e695ae-5b9e-499f-b1fd-fe2a4ef18843
+  a6139248-ac77-40d4-b902-202e90f2c882
+  01360b13-a909-4544-965d-1aef9bd4e782
+  c16f09b2-dff9-45d8-8076-ae42c15ddc26
+  877a3401-5466-46bc-9bc5-cca9ca8c1321
 </pre></div>
 </div>
 </div>
@@ -1295,9 +1269,9 @@ Queue item UIDs:
       <td>1_0</td>
       <td>COMPLETED</td>
       <td>Sobol</td>
-      <td>93.726939</td>
-      <td>2.831966</td>
-      <td>3.717681</td>
+      <td>140.152285</td>
+      <td>-1.367268</td>
+      <td>-2.295544</td>
     </tr>
     <tr>
       <th>2</th>
@@ -1305,9 +1279,9 @@ Queue item UIDs:
       <td>2_0</td>
       <td>COMPLETED</td>
       <td>Sobol</td>
-      <td>88.302597</td>
-      <td>-2.380159</td>
-      <td>-1.810191</td>
+      <td>154.872508</td>
+      <td>1.746490</td>
+      <td>4.135121</td>
     </tr>
     <tr>
       <th>3</th>
@@ -1315,9 +1289,9 @@ Queue item UIDs:
       <td>3_0</td>
       <td>COMPLETED</td>
       <td>Sobol</td>
-      <td>151.459109</td>
-      <td>-4.392530</td>
-      <td>2.244235</td>
+      <td>206.111732</td>
+      <td>4.909673</td>
+      <td>-3.582520</td>
     </tr>
     <tr>
       <th>4</th>
@@ -1325,9 +1299,9 @@ Queue item UIDs:
       <td>4_0</td>
       <td>COMPLETED</td>
       <td>Sobol</td>
-      <td>191.043769</td>
-      <td>0.191029</td>
-      <td>-2.813820</td>
+      <td>212.778975</td>
+      <td>-4.453928</td>
+      <td>0.338378</td>
     </tr>
     <tr>
       <th>5</th>
@@ -1335,9 +1309,9 @@ Queue item UIDs:
       <td>5_0</td>
       <td>COMPLETED</td>
       <td>MBM</td>
-      <td>15.121758</td>
-      <td>-2.030830</td>
-      <td>3.216756</td>
+      <td>255.778990</td>
+      <td>-1.077386</td>
+      <td>-4.009578</td>
     </tr>
     <tr>
       <th>6</th>
@@ -1345,9 +1319,9 @@ Queue item UIDs:
       <td>6_0</td>
       <td>COMPLETED</td>
       <td>MBM</td>
-      <td>274.595670</td>
-      <td>-1.714284</td>
-      <td>5.000000</td>
+      <td>168.256993</td>
+      <td>-0.838901</td>
+      <td>-1.715027</td>
     </tr>
     <tr>
       <th>7</th>
@@ -1355,9 +1329,9 @@ Queue item UIDs:
       <td>7_0</td>
       <td>COMPLETED</td>
       <td>MBM</td>
-      <td>180.983645</td>
-      <td>-4.583156</td>
-      <td>3.444719</td>
+      <td>34.004587</td>
+      <td>-3.935228</td>
+      <td>-2.347384</td>
     </tr>
     <tr>
       <th>8</th>
@@ -1365,9 +1339,9 @@ Queue item UIDs:
       <td>8_0</td>
       <td>COMPLETED</td>
       <td>MBM</td>
-      <td>28.239729</td>
-      <td>-1.685680</td>
-      <td>2.865572</td>
+      <td>159.480489</td>
+      <td>-4.948936</td>
+      <td>-2.422800</td>
     </tr>
     <tr>
       <th>9</th>
@@ -1375,9 +1349,9 @@ Queue item UIDs:
       <td>9_0</td>
       <td>COMPLETED</td>
       <td>MBM</td>
-      <td>5.258283</td>
-      <td>-2.459336</td>
-      <td>2.903226</td>
+      <td>24.348476</td>
+      <td>-3.614387</td>
+      <td>-2.385470</td>
     </tr>
   </tbody>
 </table>
@@ -1414,7 +1388,7 @@ docker<span class="w"> </span>compose<span class="w"> </span>down
 <li><p><strong>Distributed architecture</strong>: The queueserver separates experiment execution from optimization logic, connected via ZMQ and Tiled</p></li>
 <li><p><strong>String-based device references</strong>: Since devices live in the remote process, DOFs, sensors, and plans are referenced by name</p></li>
 <li><p><strong>Asynchronous operation</strong>: <code class="docutils literal notranslate"><span class="pre">agent.run()</span></code> is non-blocking; a background thread submits plans and calls the evaluation function, which waits for data in Tiled</p></li>
-<li><p><strong>Evaluation function</strong>: Reads from Tiled (not direct device access) to compute objectives after each plan completes</p></li>
+<li><p><strong>Evaluation function</strong>: <code class="docutils literal notranslate"><span class="pre">TiledQueueItemRuns</span></code>, <code class="docutils literal notranslate"><span class="pre">TiledRunPoller</span></code>, <code class="docutils literal notranslate"><span class="pre">per_run</span></code>, and <code class="docutils literal notranslate"><span class="pre">per_suggestion</span></code> read each plan’s data from Tiled (not direct device access), so you only write the objective for one suggestion’s data</p></li>
 </ul>
 </section>
 <section id="next-steps">

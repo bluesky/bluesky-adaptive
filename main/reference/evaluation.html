@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Evaluation &#8212; Bluesky Adaptive 1.0.2.dev28 documentation</title>
+    <title>Evaluation &#8212; Bluesky Adaptive 1.0.2.dev29 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=c6df1164"></script>
+    <script src="../_static/documentation_options.js?v=62a7957d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -65,7 +65,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev28" />
+  <meta name="docsearch:version" content="1.0.2.dev29" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -572,6 +572,7 @@ its key.</p>
 <dt><strong>evaluate</strong><span class="classifier">EvaluationFunction[_TRunUid]</span></dt><dd><p>Evaluates an acquisition by the mapped UID, e.g. a Bluesky run UID.</p>
 </dd>
 <dt><strong>resolve</strong><span class="classifier">Callable[[TUid], _TRunUid]</span></dt><dd><p>Maps the evaluation function’s UID, e.g.
+<a class="reference internal" href="#bluesky_adaptive.evaluation.tiled.TiledQueueItemRuns.resolve" title="bluesky_adaptive.evaluation.tiled.TiledQueueItemRuns.resolve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">TiledQueueItemRuns.resolve</span></code></a> or
 <a class="reference internal" href="#bluesky_adaptive.evaluation.queueserver.QueueItemRuns.resolve" title="bluesky_adaptive.evaluation.queueserver.QueueItemRuns.resolve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">QueueItemRuns.resolve</span></code></a>.</p>
 </dd>
 </dl>
@@ -686,7 +687,8 @@ this callback to the Queue Server’s document stream before submitting plans an
 <a class="reference internal" href="#bluesky_adaptive.evaluation.per_run" title="bluesky_adaptive.evaluation.per_run"><code class="xref py py-func docutils literal notranslate"><span class="pre">per_run()</span></code></a>. It uses each item’s first run that passes <code class="docutils literal notranslate"><span class="pre">run_filter</span></code> and returns
 once that run’s stop document arrives, so read the data with a reader that waits for the run to stop, such as
 <a class="reference internal" href="#bluesky_adaptive.evaluation.tiled.TiledRunPoller" title="bluesky_adaptive.evaluation.tiled.TiledRunPoller"><code class="xref py py-class docutils literal notranslate"><span class="pre">TiledRunPoller</span></code></a>, or from the same stream with
-<a class="reference internal" href="#bluesky_adaptive.evaluation.documents.RunEventBuffer" title="bluesky_adaptive.evaluation.documents.RunEventBuffer"><code class="xref py py-class docutils literal notranslate"><span class="pre">RunEventBuffer</span></code></a>.</p>
+<a class="reference internal" href="#bluesky_adaptive.evaluation.documents.RunEventBuffer" title="bluesky_adaptive.evaluation.documents.RunEventBuffer"><code class="xref py py-class docutils literal notranslate"><span class="pre">RunEventBuffer</span></code></a>. To resolve items without a document stream, use
+<a class="reference internal" href="#bluesky_adaptive.evaluation.tiled.TiledQueueItemRuns" title="bluesky_adaptive.evaluation.tiled.TiledQueueItemRuns"><code class="xref py py-class docutils literal notranslate"><span class="pre">TiledQueueItemRuns</span></code></a>.</p>
 <p>While the RE Manager reports the item queued or running, <a class="reference internal" href="#bluesky_adaptive.evaluation.queueserver.QueueItemRuns.resolve" title="bluesky_adaptive.evaluation.queueserver.QueueItemRuns.resolve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">resolve()</span></code></a> waits without a time limit. Thread-safe;
 use one instance per runner, since consuming an item drops the items whose runs started earlier.</p>
 <div class="admonition warning">
@@ -839,6 +841,90 @@ indefinitely. Default is 60.</p>
 </dd></dl>
 
 </section>
+<section id="tiledqueueitemruns">
+<h2>TiledQueueItemRuns<a class="headerlink" href="#tiledqueueitemruns" title="Link to this heading">#</a></h2>
+<dl class="py class">
+<dt class="sig sig-object py" id="bluesky_adaptive.evaluation.tiled.TiledQueueItemRuns">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">bluesky_adaptive.evaluation.tiled.</span></span><span class="sig-name descname"><span class="pre">TiledQueueItemRuns</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">re_manager_api</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">client</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">run_filter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">poll_interval</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/bluesky_adaptive/evaluation/tiled.html#TiledQueueItemRuns"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bluesky_adaptive.evaluation.tiled.TiledQueueItemRuns" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>Resolve Queue Server item UIDs to the UIDs of the runs they open by searching Tiled.</p>
+<p>bluesky-queueserver 0.0.26 and later record <code class="docutils literal notranslate"><span class="pre">start[&quot;queue_server&quot;][&quot;queue_item_uid&quot;]</span></code> in every run. Pass
+<a class="reference internal" href="#bluesky_adaptive.evaluation.tiled.TiledQueueItemRuns.resolve" title="bluesky_adaptive.evaluation.tiled.TiledQueueItemRuns.resolve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">resolve()</span></code></a> to <a class="reference internal" href="#bluesky_adaptive.evaluation.per_run" title="bluesky_adaptive.evaluation.per_run"><code class="xref py py-func docutils literal notranslate"><span class="pre">per_run()</span></code></a>. It searches Tiled for the item’s runs, uses the
+first in start order that passes <code class="docutils literal notranslate"><span class="pre">run_filter</span></code>, and returns once that run has a stop document in Tiled.
+<code class="docutils literal notranslate"><span class="pre">TiledWriter</span></code> writes the stop document after the rest of the run, so the run’s data is complete by then.</p>
+<p>Unlike <a class="reference internal" href="#bluesky_adaptive.evaluation.queueserver.QueueItemRuns" title="bluesky_adaptive.evaluation.queueserver.QueueItemRuns"><code class="xref py py-class docutils literal notranslate"><span class="pre">QueueItemRuns</span></code></a>, it needs no document stream and keeps no
+state between calls, so it also resolves items submitted before it was created. While the RE Manager reports the
+item queued or running, <a class="reference internal" href="#bluesky_adaptive.evaluation.tiled.TiledQueueItemRuns.resolve" title="bluesky_adaptive.evaluation.tiled.TiledQueueItemRuns.resolve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">resolve()</span></code></a> waits without a time limit.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Part of the <strong>experimental</strong> queueserver integration; the API may change without deprecation.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>re_manager_api</strong><span class="classifier">bluesky_queueserver_api.zmq.REManagerAPI | bluesky_queueserver_api.http.REManagerAPI</span></dt><dd><p>The RE Manager running the items.</p>
+</dd>
+<dt><strong>client</strong><span class="classifier">Container</span></dt><dd><p>Tiled container that a <code class="docutils literal notranslate"><span class="pre">TiledWriter</span></code> writes runs to, e.g. <code class="docutils literal notranslate"><span class="pre">tiled.client.from_uri(...)</span></code> or a
+<code class="docutils literal notranslate"><span class="pre">CatalogOfBlueskyRuns</span></code>.</p>
+</dd>
+<dt><strong>run_filter</strong><span class="classifier">Callable[[RunStart], bool] | None, optional</span></dt><dd><p>Selects runs by start document, e.g. <code class="docutils literal notranslate"><span class="pre">lambda</span> <span class="pre">start:</span> <span class="pre">not</span> <span class="pre">start.get(&quot;dark_frame&quot;)</span></code>. Called at most once per
+run in each <a class="reference internal" href="#bluesky_adaptive.evaluation.tiled.TiledQueueItemRuns.resolve" title="bluesky_adaptive.evaluation.tiled.TiledQueueItemRuns.resolve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">resolve()</span></code></a> call; its exceptions are raised from <a class="reference internal" href="#bluesky_adaptive.evaluation.tiled.TiledQueueItemRuns.resolve" title="bluesky_adaptive.evaluation.tiled.TiledQueueItemRuns.resolve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">resolve()</span></code></a>.</p>
+</dd>
+<dt><strong>timeout</strong><span class="classifier">float, optional</span></dt><dd><p>Seconds to wait, once the item has finished, for its selected run’s stop document to reach Tiled. Default
+is 30.</p>
+</dd>
+<dt><strong>poll_interval</strong><span class="classifier">float, optional</span></dt><dd><p>Seconds between polls of Tiled and the RE Manager. Default is 1.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>ValueError</dt><dd><p>If <code class="docutils literal notranslate"><span class="pre">timeout</span></code> is negative or <code class="docutils literal notranslate"><span class="pre">poll_interval</span></code> is not positive.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">runs</span> <span class="o">=</span> <span class="n">TiledQueueItemRuns</span><span class="p">(</span><span class="n">RM</span><span class="p">,</span> <span class="n">tiled_client</span><span class="p">,</span> <span class="n">run_filter</span><span class="o">=</span><span class="k">lambda</span> <span class="n">start</span><span class="p">:</span> <span class="ow">not</span> <span class="n">start</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"dark_frame"</span><span class="p">))</span>
+<span class="n">evaluation_function</span> <span class="o">=</span> <span class="n">per_run</span><span class="p">(</span><span class="n">per_suggestion</span><span class="p">(</span><span class="n">score</span><span class="p">,</span> <span class="n">TiledRunPoller</span><span class="p">(</span><span class="n">tiled_client</span><span class="p">)),</span> <span class="n">runs</span><span class="o">.</span><span class="n">resolve</span><span class="p">)</span>
+<span class="n">agent</span> <span class="o">=</span> <span class="n">QueueserverAgent</span><span class="p">(</span><span class="n">RM</span><span class="p">,</span> <span class="o">...</span><span class="p">,</span> <span class="n">evaluation_function</span><span class="o">=</span><span class="n">evaluation_function</span><span class="p">)</span>
+</pre></div>
+</div>
+<dl class="py method">
+<dt class="sig sig-object py" id="bluesky_adaptive.evaluation.tiled.TiledQueueItemRuns.resolve">
+<span class="sig-name descname"><span class="pre">resolve</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">item_uid</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/bluesky_adaptive/evaluation/tiled.html#TiledQueueItemRuns.resolve"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bluesky_adaptive.evaluation.tiled.TiledQueueItemRuns.resolve" title="Link to this definition">#</a></dt>
+<dd><p>Wait for the item’s selected run to stop in Tiled and return its UID.</p>
+<p>An operator’s <code class="docutils literal notranslate"><span class="pre">re_stop</span></code> also ends a run with <code class="docutils literal notranslate"><span class="pre">&quot;success&quot;</span></code>, so the data reader must check it is complete.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>item_uid</strong><span class="classifier">str</span></dt><dd><p>Queue item UID, as the Queue Server runner passes to the evaluation function.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>str</dt><dd><p>UID of the item’s selected run.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>TimeoutError</dt><dd><p>If the selected run has no stop document in Tiled <code class="docutils literal notranslate"><span class="pre">timeout</span></code> seconds after the item finished.</p>
+</dd>
+<dt>RuntimeError</dt><dd><p>If the selected run did not succeed, the item ended without opening a run, <code class="docutils literal notranslate"><span class="pre">run_filter</span></code> raised, or the
+item finished and none of its runs passes <code class="docutils literal notranslate"><span class="pre">run_filter</span></code>.</p>
+</dd>
+<dt>KeyError</dt><dd><p>If the RE Manager has no record of the item.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+</section>
 </section>
 
 
@@ -919,6 +1005,13 @@ indefinitely. Default is 60.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tiledrunpoller">TiledRunPoller</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.evaluation.tiled.TiledRunPoller"><code class="docutils literal notranslate"><span class="pre">TiledRunPoller</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.evaluation.tiled.TiledRunPoller.__call__"><code class="docutils literal notranslate"><span class="pre">TiledRunPoller.__call__()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tiledqueueitemruns">TiledQueueItemRuns</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.evaluation.tiled.TiledQueueItemRuns"><code class="docutils literal notranslate"><span class="pre">TiledQueueItemRuns</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.evaluation.tiled.TiledQueueItemRuns.resolve"><code class="docutils literal notranslate"><span class="pre">TiledQueueItemRuns.resolve()</span></code></a></li>
 </ul>
 </li>
 </ul>

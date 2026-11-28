@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>bluesky_adaptive.evaluation.tiled &#8212; Bluesky Adaptive 1.0.2.dev28 documentation</title>
+    <title>bluesky_adaptive.evaluation.tiled &#8212; Bluesky Adaptive 1.0.2.dev29 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=c6df1164"></script>
+    <script src="../../../_static/documentation_options.js?v=62a7957d"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -420,7 +420,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev28" />
+  <meta name="docsearch:version" content="1.0.2.dev29" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -849,20 +849,30 @@ window.runMermaid = runMermaid;</script>
 <span></span><span class="sd">"""Evaluation helpers that read acquisition data from Tiled."""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Hashable</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Literal</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Hashable</span><span class="p">,</span> <span class="n">Mapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Literal</span>
 
 <span class="k">try</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">tiled.client.container</span><span class="w"> </span><span class="kn">import</span> <span class="n">Container</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">tiled.queries</span><span class="w"> </span><span class="kn">import</span> <span class="n">Eq</span>
 <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
     <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
         <span class="s2">"The Tiled evaluation helpers require additional dependencies. "</span>
         <span class="s2">"Install them with: pip install bluesky-adaptive[tiled]"</span>
     <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">event_model</span><span class="w"> </span><span class="kn">import</span> <span class="n">RunStart</span>
+
 <span class="kn">from</span><span class="w"> </span><span class="nn">..plans</span><span class="w"> </span><span class="kn">import</span> <span class="n">ACQUISITION_ORDER_KEY</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._queue_items</span><span class="w"> </span><span class="kn">import</span> <span class="n">finished_item_run_uids</span>
+
+<span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+    <span class="c1"># Annotations only: TiledRunPoller must import without the queueserver extra.</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">bluesky_queueserver_api.http</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">bluesky_queueserver_api.zmq</span>
 
 <span class="n">_PRIMARY_STREAM</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"primary"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"primary"</span>
+<span class="n">_QUEUE_ITEM_UID_KEY</span> <span class="o">=</span> <span class="s2">"start.queue_server.queue_item_uid"</span>
 
 
 <div class="viewcode-block" id="TiledRunPoller">
@@ -961,6 +971,150 @@ window.runMermaid = runMermaid;</script>
                     <span class="s2">"written to this Tiled container, e.g. by a TiledWriter, or increase the timeout."</span>
                 <span class="p">)</span>
             <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_poll_interval</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="TiledQueueItemRuns">
+<a class="viewcode-back" href="../../../reference/evaluation.html#bluesky_adaptive.evaluation.tiled.TiledQueueItemRuns">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">TiledQueueItemRuns</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Resolve Queue Server item UIDs to the UIDs of the runs they open by searching Tiled.</span>
+
+<span class="sd">    bluesky-queueserver 0.0.26 and later record ``start["queue_server"]["queue_item_uid"]`` in every run. Pass</span>
+<span class="sd">    :meth:`resolve` to :func:`~bluesky_adaptive.evaluation.per_run`. It searches Tiled for the item's runs, uses the</span>
+<span class="sd">    first in start order that passes ``run_filter``, and returns once that run has a stop document in Tiled.</span>
+<span class="sd">    ``TiledWriter`` writes the stop document after the rest of the run, so the run's data is complete by then.</span>
+
+<span class="sd">    Unlike :class:`~bluesky_adaptive.evaluation.queueserver.QueueItemRuns`, it needs no document stream and keeps no</span>
+<span class="sd">    state between calls, so it also resolves items submitted before it was created. While the RE Manager reports the</span>
+<span class="sd">    item queued or running, :meth:`resolve` waits without a time limit.</span>
+
+<span class="sd">    .. warning:: Part of the **experimental** queueserver integration; the API may change without deprecation.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    re_manager_api : bluesky_queueserver_api.zmq.REManagerAPI | bluesky_queueserver_api.http.REManagerAPI</span>
+<span class="sd">        The RE Manager running the items.</span>
+<span class="sd">    client : Container</span>
+<span class="sd">        Tiled container that a ``TiledWriter`` writes runs to, e.g. ``tiled.client.from_uri(...)`` or a</span>
+<span class="sd">        ``CatalogOfBlueskyRuns``.</span>
+<span class="sd">    run_filter : Callable[[RunStart], bool] | None, optional</span>
+<span class="sd">        Selects runs by start document, e.g. ``lambda start: not start.get("dark_frame")``. Called at most once per</span>
+<span class="sd">        run in each :meth:`resolve` call; its exceptions are raised from :meth:`resolve`.</span>
+<span class="sd">    timeout : float, optional</span>
+<span class="sd">        Seconds to wait, once the item has finished, for its selected run's stop document to reach Tiled. Default</span>
+<span class="sd">        is 30.</span>
+<span class="sd">    poll_interval : float, optional</span>
+<span class="sd">        Seconds between polls of Tiled and the RE Manager. Default is 1.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If ``timeout`` is negative or ``poll_interval`` is not positive.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    .. code-block:: python</span>
+
+<span class="sd">        runs = TiledQueueItemRuns(RM, tiled_client, run_filter=lambda start: not start.get("dark_frame"))</span>
+<span class="sd">        evaluation_function = per_run(per_suggestion(score, TiledRunPoller(tiled_client)), runs.resolve)</span>
+<span class="sd">        agent = QueueserverAgent(RM, ..., evaluation_function=evaluation_function)</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">re_manager_api</span><span class="p">:</span> <span class="s2">"bluesky_queueserver_api.zmq.REManagerAPI | bluesky_queueserver_api.http.REManagerAPI"</span><span class="p">,</span>
+        <span class="n">client</span><span class="p">:</span> <span class="n">Container</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">run_filter</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">RunStart</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">30.0</span><span class="p">,</span>
+        <span class="n">poll_interval</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">timeout</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"timeout must be non-negative, got </span><span class="si">{</span><span class="n">timeout</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">poll_interval</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"poll_interval must be positive, got </span><span class="si">{</span><span class="n">poll_interval</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_rm</span> <span class="o">=</span> <span class="n">re_manager_api</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_client</span> <span class="o">=</span> <span class="n">client</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_run_filter</span> <span class="o">=</span> <span class="n">run_filter</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_timeout</span> <span class="o">=</span> <span class="n">timeout</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_poll_interval</span> <span class="o">=</span> <span class="n">poll_interval</span>
+
+<div class="viewcode-block" id="TiledQueueItemRuns.resolve">
+<a class="viewcode-back" href="../../../reference/evaluation.html#bluesky_adaptive.evaluation.tiled.TiledQueueItemRuns.resolve">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">resolve</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">item_uid</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Wait for the item's selected run to stop in Tiled and return its UID.</span>
+
+<span class="sd">        An operator's ``re_stop`` also ends a run with ``"success"``, so the data reader must check it is complete.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        item_uid : str</span>
+<span class="sd">            Queue item UID, as the Queue Server runner passes to the evaluation function.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        str</span>
+<span class="sd">            UID of the item's selected run.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        TimeoutError</span>
+<span class="sd">            If the selected run has no stop document in Tiled ``timeout`` seconds after the item finished.</span>
+<span class="sd">        RuntimeError</span>
+<span class="sd">            If the selected run did not succeed, the item ended without opening a run, ``run_filter`` raised, or the</span>
+<span class="sd">            item finished and none of its runs passes ``run_filter``.</span>
+<span class="sd">        KeyError</span>
+<span class="sd">            If the RE Manager has no record of the item.</span>
+<span class="sd">        """</span>
+        <span class="n">passes</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># run UID -&gt; whether it passes run_filter; start documents never change</span>
+        <span class="n">run_uids</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># Set once the RE Manager reports that the item finished.</span>
+        <span class="n">deadline</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="n">runs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_item_runs</span><span class="p">(</span><span class="n">item_uid</span><span class="p">)</span>
+            <span class="n">selected</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">run</span> <span class="k">for</span> <span class="n">run</span> <span class="ow">in</span> <span class="n">runs</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_passes</span><span class="p">(</span><span class="n">item_uid</span><span class="p">,</span> <span class="n">run</span><span class="p">[</span><span class="s2">"start"</span><span class="p">],</span> <span class="n">passes</span><span class="p">)),</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">selected</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="n">stop</span> <span class="o">:=</span> <span class="n">selected</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"stop"</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">run_uid</span> <span class="o">=</span> <span class="n">selected</span><span class="p">[</span><span class="s2">"start"</span><span class="p">][</span><span class="s2">"uid"</span><span class="p">]</span>
+                <span class="k">if</span> <span class="n">stop</span><span class="p">[</span><span class="s2">"exit_status"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"success"</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"Run </span><span class="si">{</span><span class="n">run_uid</span><span class="si">!r}</span><span class="s2"> of queue item </span><span class="si">{</span><span class="n">item_uid</span><span class="si">!r}</span><span class="s2"> ended with status </span><span class="si">{</span><span class="n">stop</span><span class="p">[</span><span class="s1">'exit_status'</span><span class="p">]</span><span class="si">!r}</span><span class="s2">: "</span>
+                        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">stop</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'reason'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'(no reason given)'</span><span class="si">}</span><span class="s2">"</span>
+                    <span class="p">)</span>
+                <span class="k">return</span> <span class="n">run_uid</span>
+            <span class="k">if</span> <span class="n">deadline</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">deadline</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">TimeoutError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Queue item </span><span class="si">{</span><span class="n">item_uid</span><span class="si">!r}</span><span class="s2"> finished, but no selected run of it has a stop document in Tiled after "</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_timeout</span><span class="si">}</span><span class="s2"> s. Check that the item's documents reach this Tiled container, e.g. through a "</span>
+                    <span class="s2">"TiledWriter, and that the RE Manager runs bluesky-queueserver 0.0.26 or later, which records "</span>
+                    <span class="s2">"start['queue_server']['queue_item_uid']."</span>
+                <span class="p">)</span>
+            <span class="k">if</span> <span class="n">run_uids</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">run_uids</span> <span class="o">=</span> <span class="n">finished_item_run_uids</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_rm</span><span class="p">,</span> <span class="n">item_uid</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">run_uids</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">deadline</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_timeout</span>
+            <span class="c1"># A finished item's runs are known: once all are in Tiled, no run that passes can still appear.</span>
+            <span class="k">if</span> <span class="n">selected</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">run_uids</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">set</span><span class="p">(</span><span class="n">run_uids</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="p">{</span><span class="n">run</span><span class="p">[</span><span class="s2">"start"</span><span class="p">][</span><span class="s2">"uid"</span><span class="p">]</span> <span class="k">for</span> <span class="n">run</span> <span class="ow">in</span> <span class="n">runs</span><span class="p">}:</span>
+                <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Queue item </span><span class="si">{</span><span class="n">item_uid</span><span class="si">!r}</span><span class="s2"> finished, but none of its runs </span><span class="si">{</span><span class="n">run_uids</span><span class="si">!r}</span><span class="s2"> passes run_filter."</span><span class="p">)</span>
+            <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_poll_interval</span><span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_item_runs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">item_uid</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""Return the metadata of the item's runs in Tiled, in start order."""</span>
+        <span class="c1"># Sort here rather than with Container.sort: an item opens few runs, and catalogs differ in the sort keys they</span>
+        <span class="c1"># accept (bluesky-tiled-plugins stopped sorting by "start.time" because Mongo-backed catalogs reject it).</span>
+        <span class="c1"># Read metadata rather than BlueskyRun.start/stop: plain containers lack them, and stop raises until the run stops.</span>
+        <span class="n">query</span> <span class="o">=</span> <span class="n">Eq</span><span class="p">(</span><span class="n">_QUEUE_ITEM_UID_KEY</span><span class="p">,</span> <span class="n">item_uid</span><span class="p">)</span>
+        <span class="n">runs</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[</span><span class="n">run</span><span class="o">.</span><span class="n">metadata</span> <span class="k">for</span> <span class="n">run</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_client</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">query</span><span class="p">)</span><span class="o">.</span><span class="n">values</span><span class="p">()]</span>
+        <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">runs</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">metadata</span><span class="p">:</span> <span class="n">metadata</span><span class="p">[</span><span class="s2">"start"</span><span class="p">][</span><span class="s2">"time"</span><span class="p">])</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_passes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">item_uid</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">start</span><span class="p">:</span> <span class="n">RunStart</span><span class="p">,</span> <span class="n">passes</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return whether the run passes ``run_filter``, calling it at most once per run in a :meth:`resolve` call."""</span>
+        <span class="n">run_uid</span> <span class="o">=</span> <span class="n">start</span><span class="p">[</span><span class="s2">"uid"</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">run_uid</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">passes</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">passes</span><span class="p">[</span><span class="n">run_uid</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_filter</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_filter</span><span class="p">(</span><span class="n">start</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"run_filter raised on run </span><span class="si">{</span><span class="n">run_uid</span><span class="si">!r}</span><span class="s2"> of queue item </span><span class="si">{</span><span class="n">item_uid</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+        <span class="k">return</span> <span class="n">passes</span><span class="p">[</span><span class="n">run_uid</span><span class="p">]</span></div>
 
 </pre></div>
 
