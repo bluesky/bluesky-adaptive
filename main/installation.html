@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Installation &#8212; Bluesky Adaptive 1.0.2.dev20 documentation</title>
+    <title>Installation &#8212; Bluesky Adaptive 1.0.2.dev21 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=e54c226b"></script>
+    <script src="_static/documentation_options.js?v=4134a672"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -65,7 +65,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev20" />
+  <meta name="docsearch:version" content="1.0.2.dev21" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -510,18 +510,25 @@
 <section id="id1">
 <h3>Installation<a class="headerlink" href="#id1" title="Link to this heading">#</a></h3>
 <p>The package works with Python 3.11+ and can be installed from both PyPI and/or conda-forge.</p>
-<p>To install the package using the <code class="docutils literal notranslate"><span class="pre">pip</span></code> package manager, run the following command:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>bluesky-adaptive
+<p>The PyPI package is modular: <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">bluesky-adaptive</span></code> installs only the core plans and their dependencies
+(<code class="docutils literal notranslate"><span class="pre">bluesky</span></code>, <code class="docutils literal notranslate"><span class="pre">networkx</span></code>, <code class="docutils literal notranslate"><span class="pre">numpy</span></code>, <code class="docutils literal notranslate"><span class="pre">rich</span></code>) and no optimizer backend. Importing a backend such as
+<code class="docutils literal notranslate"><span class="pre">bluesky_adaptive.ax</span></code> without its extra raises an <code class="docutils literal notranslate"><span class="pre">ImportError</span></code> that names the extra to install.
+To install the package with every backend using the <code class="docutils literal notranslate"><span class="pre">pip</span></code> package manager, run the following command:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"bluesky-adaptive[all]"</span>
 </pre></div>
 </div>
 <p>To install the package using the <code class="docutils literal notranslate"><span class="pre">conda</span></code> package manager, run the following command:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>conda<span class="w"> </span>install<span class="w"> </span>-c<span class="w"> </span>conda-forge<span class="w"> </span>bluesky-adaptive
 </pre></div>
 </div>
+<p>The conda-forge package includes the <code class="docutils literal notranslate"><span class="pre">ax</span></code>, <code class="docutils literal notranslate"><span class="pre">xopt</span></code>, <code class="docutils literal notranslate"><span class="pre">scipy</span></code>, and <code class="docutils literal notranslate"><span class="pre">queueserver</span></code> dependencies.
+For <code class="docutils literal notranslate"><span class="pre">TiledRunPoller</span></code>, also install <code class="docutils literal notranslate"><span class="pre">bluesky-tiled-plugins</span></code> from conda-forge.</p>
 </section>
 <section id="optional-extras">
 <h3>Optional Extras<a class="headerlink" href="#optional-extras" title="Link to this heading">#</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">bluesky-adaptive</span></code> is modular — install only what you need by appending one or more extras:</p>
+<p>Install only what you need by appending one or more extras to the <code class="docutils literal notranslate"><span class="pre">pip</span></code> requirement, for example
+<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;bluesky-adaptive[ax,tiled]&quot;</span></code>. Quote the requirement so that shells such as <code class="docutils literal notranslate"><span class="pre">zsh</span></code> do not
+expand the brackets.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>Extra</p></th>
@@ -530,13 +537,21 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">bluesky-adaptive[ax]</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">ax-platform</span></code>, <code class="docutils literal notranslate"><span class="pre">botorch</span></code>, <code class="docutils literal notranslate"><span class="pre">gpytorch</span></code>, <code class="docutils literal notranslate"><span class="pre">torch</span></code></p></td>
-<td><p>GPU torch by default; pair with <code class="docutils literal notranslate"><span class="pre">[cpu]</span></code> for CPU-only</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">bluesky-adaptive</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">bluesky</span></code>, <code class="docutils literal notranslate"><span class="pre">networkx</span></code>, <code class="docutils literal notranslate"><span class="pre">numpy</span></code>, <code class="docutils literal notranslate"><span class="pre">rich</span></code></p></td>
+<td><p>Core plans only; no optimizer backend</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">bluesky-adaptive[xopt]</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">xopt</span></code>, <code class="docutils literal notranslate"><span class="pre">botorch</span></code>, <code class="docutils literal notranslate"><span class="pre">gpytorch</span></code>, <code class="docutils literal notranslate"><span class="pre">torch</span></code></p></td>
-<td><p>GPU torch by default; pair with <code class="docutils literal notranslate"><span class="pre">[cpu]</span></code> for CPU-only</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">bluesky-adaptive[ax]</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ax-platform</span></code>, <code class="docutils literal notranslate"><span class="pre">botorch</span></code>, <code class="docutils literal notranslate"><span class="pre">gpytorch</span></code>, <code class="docutils literal notranslate"><span class="pre">torch</span></code></p></td>
+<td><p>Installs PyTorch; see below for CPU-only</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">bluesky-adaptive[xopt]</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">xopt</span></code> (which requires <code class="docutils literal notranslate"><span class="pre">botorch</span></code>, <code class="docutils literal notranslate"><span class="pre">gpytorch</span></code>, <code class="docutils literal notranslate"><span class="pre">torch</span></code>)</p></td>
+<td><p>Installs PyTorch; see below for CPU-only</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">bluesky-adaptive[scipy]</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">scipy</span></code></p></td>
+<td><p>Needed by <code class="docutils literal notranslate"><span class="pre">bluesky_adaptive.scipy</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">bluesky-adaptive[queueserver]</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">bluesky-queueserver-api</span></code></p></td>
@@ -546,28 +561,33 @@
 <td><p><code class="docutils literal notranslate"><span class="pre">bluesky-tiled-plugins</span></code></p></td>
 <td><p>Client only; needed by <code class="docutils literal notranslate"><span class="pre">TiledRunPoller</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">bluesky-adaptive[cpu]</span></code></p></td>
-<td><p><em>(uv index routing)</em></p></td>
-<td><p>Routes <code class="docutils literal notranslate"><span class="pre">torch</span></code> to the CPU-only PyTorch index; requires <code class="docutils literal notranslate"><span class="pre">uv</span></code></p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">bluesky-adaptive[all]</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">bluesky-adaptive[all]</span></code></p></td>
 <td><p>All backends + <code class="docutils literal notranslate"><span class="pre">[queueserver]</span></code> + <code class="docutils literal notranslate"><span class="pre">[tiled]</span></code></p></td>
 <td><p>No dev tooling; will grow as new backends are added</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">bluesky-adaptive[dev]</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">bluesky-adaptive[dev]</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">bluesky-adaptive[all]</span></code> + dev tooling</p></td>
 <td><p>For contributors</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<p>The <code class="docutils literal notranslate"><span class="pre">cpu</span></code> extra in <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> is for development of this repository only: it routes <code class="docutils literal notranslate"><span class="pre">torch</span></code> to the
+CPU-only PyTorch index through <code class="docutils literal notranslate"><span class="pre">[tool.uv.sources]</span></code>, which <code class="docutils literal notranslate"><span class="pre">uv</span></code> and <code class="docutils literal notranslate"><span class="pre">pixi</span></code> honour only when installing from a
+checkout. It has no effect when installing from PyPI.</p>
 </section>
 <section id="pytorch-acceleration-options">
 <h3>PyTorch Acceleration Options<a class="headerlink" href="#pytorch-acceleration-options" title="Link to this heading">#</a></h3>
-<p>By default, <code class="docutils literal notranslate"><span class="pre">bluesky-adaptive</span></code> installs PyTorch with GPU support (~7GB). For environments without GPU support,
-or to reduce installation size, you can install a CPU-only version (~900MB) using <code class="docutils literal notranslate"><span class="pre">uv</span></code>:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>uv
-$<span class="w"> </span>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>bluesky-adaptive<span class="o">[</span>cpu<span class="o">]</span>
+<p>The <code class="docutils literal notranslate"><span class="pre">[ax]</span></code>, <code class="docutils literal notranslate"><span class="pre">[xopt]</span></code>, and <code class="docutils literal notranslate"><span class="pre">[all]</span></code> extras install PyTorch. On Linux, the <code class="docutils literal notranslate"><span class="pre">torch</span></code> wheels on PyPI are built
+with CUDA and pull in several gigabytes of NVIDIA libraries. For environments without a GPU, or to reduce the
+installation size, install a CPU-only PyTorch build from the PyTorch index first; the second command then
+keeps it:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>torch<span class="w"> </span>--index-url<span class="w"> </span>https://download.pytorch.org/whl/cpu
+$<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"bluesky-adaptive[all]"</span>
+</pre></div>
+</div>
+<p>With <a class="reference external" href="https://docs.astral.sh/uv/">uv</a>, a single command selects the CPU-only PyTorch index:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"bluesky-adaptive[all]"</span><span class="w"> </span>--torch-backend<span class="o">=</span>cpu
 </pre></div>
 </div>
 <p>This is particularly useful for:</p>
@@ -577,13 +597,8 @@ $<span class="w"> </span>uv<span class="w"> </span>pip<span class="w"> </span>in
 <li><p>Development environments on laptops without NVIDIA GPUs</p></li>
 <li><p>Edge computing scenarios</p></li>
 </ul>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p>The CPU-only installation requires <a class="reference external" href="https://docs.astral.sh/uv/">uv</a>, a fast Python package installer.
-If you prefer to use standard <code class="docutils literal notranslate"><span class="pre">pip</span></code>, the default installation will include GPU support.</p>
-</div>
-<p>For conda users who want CPU-only PyTorch:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>conda<span class="w"> </span>install<span class="w"> </span>-c<span class="w"> </span>conda-forge<span class="w"> </span>bluesky-adaptive<span class="w"> </span>pytorch<span class="w"> </span>cpuonly<span class="w"> </span>-c<span class="w"> </span>pytorch
+<p>For conda users who want CPU-only PyTorch from conda-forge:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>conda<span class="w"> </span>install<span class="w"> </span>-c<span class="w"> </span>conda-forge<span class="w"> </span>bluesky-adaptive<span class="w"> </span><span class="s2">"pytorch=*=cpu*"</span>
 </pre></div>
 </div>
 </section>

@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Bluesky Adaptive &#8212; Bluesky Adaptive 1.0.2.dev20 documentation</title>
+    <title>Bluesky Adaptive &#8212; Bluesky Adaptive 1.0.2.dev21 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=e54c226b"></script>
+    <script src="_static/documentation_options.js?v=4134a672"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -64,7 +64,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev20" />
+  <meta name="docsearch:version" content="1.0.2.dev21" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -493,16 +493,16 @@ optimization interface for Bluesky-driven experimentation.</p>
 <p>Via PyPI</p>
 </div>
 <div class="install-label docutils container">
-<p>Standard (GPU support):</p>
+<p>All backends (PyPI <code class="docutils literal notranslate"><span class="pre">torch</span></code>; CUDA on Linux):</p>
 </div>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>bluesky-adaptive
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"bluesky-adaptive[all]"</span>
 </pre></div>
 </div>
 <div class="install-label docutils container">
-<p>CPU-only (containers, CI/CD, laptops):</p>
+<p>All backends, CPU-only PyTorch (containers, CI/CD, laptops):</p>
 </div>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>uv
-$<span class="w"> </span>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>bluesky-adaptive<span class="o">[</span>cpu<span class="o">]</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>torch<span class="w"> </span>--index-url<span class="w"> </span>https://download.pytorch.org/whl/cpu
+$<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"bluesky-adaptive[all]"</span>
 </pre></div>
 </div>
 </div>
@@ -519,7 +519,7 @@ $<span class="w"> </span>uv<span class="w"> </span>pip<span class="w"> </span>in
 <div class="install-label docutils container">
 <p>CPU-only:</p>
 </div>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>conda<span class="w"> </span>install<span class="w"> </span>-c<span class="w"> </span>conda-forge<span class="w"> </span>bluesky-adaptive<span class="w"> </span>pytorch<span class="w"> </span>cpuonly<span class="w"> </span>-c<span class="w"> </span>pytorch
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>conda<span class="w"> </span>install<span class="w"> </span>-c<span class="w"> </span>conda-forge<span class="w"> </span>bluesky-adaptive<span class="w"> </span><span class="s2">"pytorch=*=cpu*"</span>
 </pre></div>
 </div>
 </div>
