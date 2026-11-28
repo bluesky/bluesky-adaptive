@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Protocols &#8212; Bluesky Adaptive 1.0.2.dev21 documentation</title>
+    <title>Protocols &#8212; Bluesky Adaptive 1.0.2.dev22 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=4134a672"></script>
+    <script src="../_static/documentation_options.js?v=76cc2c18"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -65,7 +65,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev21" />
+  <meta name="docsearch:version" content="1.0.2.dev22" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -638,7 +638,8 @@ data translates into the outcomes you want to optimize.</p>
 </div>
 <p class="rubric">Notes</p>
 <p>The evaluation function is called in a worker thread after data acquisition
-to compute outcomes. Give blocking data access a timeout: a callback that
+to compute outcomes, with the uid and suggestions passed positionally, so its
+parameters may have any names. Give blocking data access a timeout: a callback that
 has already started can continue running after the RunEngine aborts a plan.
 It uses the uid returned by the acquisition plan to retrieve or identify
 the relevant data and associate each acquired row with a suggestion by its
@@ -649,7 +650,7 @@ ordered suggestion IDs, event UIDs, or a backend-specific UID type.</p>
 <a class="reference internal" href="../tutorials/simple-experiment.html"><span class="doc">Your first Bayesian optimization with Bluesky Adaptive</span></a></p>
 <dl class="py method">
 <dt class="sig sig-object py" id="bluesky_adaptive.protocols.EvaluationFunction.__call__">
-<span class="sig-name descname"><span class="pre">__call__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">uid</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">suggestions</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/bluesky_adaptive/protocols.html#EvaluationFunction.__call__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bluesky_adaptive.protocols.EvaluationFunction.__call__" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">__call__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">uid</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">suggestions</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/bluesky_adaptive/protocols.html#EvaluationFunction.__call__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bluesky_adaptive.protocols.EvaluationFunction.__call__" title="Link to this definition">#</a></dt>
 <dd><p>Evaluate the acquired data and produce outcomes.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -686,6 +687,8 @@ its evaluated suggestion.</p>
 <p>This protocol defines the interface for optimizers in Bluesky Adaptive. Most users will use
 the built-in <a class="reference internal" href="ax/optimizer.html#bluesky_adaptive.ax.optimizer.AxOptimizer" title="bluesky_adaptive.ax.optimizer.AxOptimizer"><code class="xref py py-class docutils literal notranslate"><span class="pre">bluesky_adaptive.ax.optimizer.AxOptimizer</span></code></a>, which provides Bayesian optimization
 via Ax. Custom implementations are only needed for specialized optimization algorithms.</p>
+<p>The optimization plans and the Queue Server runner call <code class="docutils literal notranslate"><span class="pre">suggest</span></code> and <code class="docutils literal notranslate"><span class="pre">ingest</span></code> in a worker
+thread, so they may block without stalling the RunEngine or the runner’s event loop.</p>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <dl class="simple">

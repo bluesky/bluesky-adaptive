@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>bluesky_adaptive.protocols &#8212; Bluesky Adaptive 1.0.2.dev21 documentation</title>
+    <title>bluesky_adaptive.protocols &#8212; Bluesky Adaptive 1.0.2.dev22 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=4134a672"></script>
+    <script src="../../_static/documentation_options.js?v=76cc2c18"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -420,7 +420,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev21" />
+  <meta name="docsearch:version" content="1.0.2.dev22" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1008,6 +1008,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    the built-in :class:`bluesky_adaptive.ax.optimizer.AxOptimizer`, which provides Bayesian optimization</span>
 <span class="sd">    via Ax. Custom implementations are only needed for specialized optimization algorithms.</span>
 
+<span class="sd">    The optimization plans and the Queue Server runner call ``suggest`` and ``ingest`` in a worker</span>
+<span class="sd">    thread, so they may block without stalling the RunEngine or the runner's event loop.</span>
+
 <span class="sd">    See Also</span>
 <span class="sd">    --------</span>
 <span class="sd">    bluesky_adaptive.ax.optimizer.AxOptimizer : Built-in Ax-based optimizer implementation.</span>
@@ -1095,7 +1098,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
 <span class="sd">    The evaluation function is called in a worker thread after data acquisition</span>
-<span class="sd">    to compute outcomes. Give blocking data access a timeout: a callback that</span>
+<span class="sd">    to compute outcomes, with the uid and suggestions passed positionally, so its</span>
+<span class="sd">    parameters may have any names. Give blocking data access a timeout: a callback that</span>
 <span class="sd">    has already started can continue running after the RunEngine aborts a plan.</span>
 <span class="sd">    It uses the uid returned by the acquisition plan to retrieve or identify</span>
 <span class="sd">    the relevant data and associate each acquired row with a suggestion by its</span>
@@ -1110,7 +1114,7 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="EvaluationFunction.__call__">
 <a class="viewcode-back" href="../../reference/protocols.html#bluesky_adaptive.protocols.EvaluationFunction.__call__">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">uid</span><span class="p">:</span> <span class="n">_TUid_contra</span><span class="p">,</span> <span class="n">suggestions</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">]:</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">uid</span><span class="p">:</span> <span class="n">_TUid_contra</span><span class="p">,</span> <span class="n">suggestions</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span> <span class="o">/</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Evaluate the acquired data and produce outcomes.</span>
 
