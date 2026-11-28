@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Asynchronous Optimization with Bluesky Queueserver &#8212; Bluesky Adaptive 1.0.2.dev27 documentation</title>
+    <title>Asynchronous Optimization with Bluesky Queueserver &#8212; Bluesky Adaptive 1.0.2.dev28 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=2ec5b2a6"></script>
+    <script src="../_static/documentation_options.js?v=c6df1164"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -423,7 +423,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev27" />
+  <meta name="docsearch:version" content="1.0.2.dev28" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -1091,7 +1091,7 @@ Worker environment exists: True
 <div class="cell_output docutils container">
 <div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>/home/runner/work/bluesky-adaptive/bluesky-adaptive/.pixi/envs/docs/lib/python3.14/site-packages/torch/jit/_script.py:1485: FutureWarning: `torch.jit.script` is not supported in Python 3.14+ and may break. Please switch to `torch.compile` or `torch.export`.
   warnings.warn(
-[INFO 11-28 19:46:02] ax.storage.sqa_store.with_db_settings_base: Ax SQL storage initialized with SQLAlchemy 2.1.9
+[INFO 11-28 19:47:16] ax.storage.sqa_store.with_db_settings_base: Ax SQL storage initialized with SQLAlchemy 2.1.9
 </pre></div>
 </div>
 </div>
@@ -1197,11 +1197,11 @@ queueserver over HTTP rather than ZMQ.</p>
 <span style="color: #000080; text-decoration-color: #000080">│</span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">Actuators  </span>motor1, motor2                                                                                       <span style="color: #000080; text-decoration-color: #000080">│</span>
 <span style="color: #000080; text-decoration-color: #000080">│</span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">Sensors    </span>himmel_det                                                                                           <span style="color: #000080; text-decoration-color: #000080">│</span>
 <span style="color: #000080; text-decoration-color: #000080">│</span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">Iterations </span>10                                                                                                   <span style="color: #000080; text-decoration-color: #000080">│</span>
-<span style="color: #000080; text-decoration-color: #000080">│</span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">Run UID    </span>ba266ea4-27d9-4f18-9616-6eec42838902                                                                 <span style="color: #000080; text-decoration-color: #000080">│</span>
+<span style="color: #000080; text-decoration-color: #000080">│</span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">Run UID    </span>a464275f-1f98-4b1c-b69b-5f02e85d3106                                                                 <span style="color: #000080; text-decoration-color: #000080">│</span>
 <span style="color: #000080; text-decoration-color: #000080">╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯</span>
 </pre>
-</div><div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>[INFO 11-28 19:46:02] ax.api.client: GenerationStrategy(name='Center+Sobol+MBM:fast', nodes=[CenterGenerationNode(next_node_name='Sobol', use_existing_trials_for_initialization=True), GenerationNode(name='Sobol', generator_specs=[GeneratorSpec(generator_enum=Sobol, generator_key_override=None)], transition_criteria=[MinTrials(transition_to='MBM'), MinTrials(transition_to='MBM')], suggested_experiment_status=ExperimentStatus.INITIALIZATION, pausing_criteria=[MaxTrialsAwaitingData(threshold=5)]), GenerationNode(name='MBM', generator_specs=[GeneratorSpec(generator_enum=BoTorch, generator_key_override=None)], transition_criteria=None, suggested_experiment_status=ExperimentStatus.OPTIMIZATION, pausing_criteria=None)]) chosen based on user input and problem structure.
-[INFO 11-28 19:46:02] ax.api.client: Generated new trial 0 with parameters {'motor1': 0.0, 'motor2': 0.0} using GenerationNode CenterOfSearchSpace.
+</div><div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>[INFO 11-28 19:47:16] ax.api.client: GenerationStrategy(name='Center+Sobol+MBM:fast', nodes=[CenterGenerationNode(next_node_name='Sobol', use_existing_trials_for_initialization=True), GenerationNode(name='Sobol', generator_specs=[GeneratorSpec(generator_enum=Sobol, generator_key_override=None)], transition_criteria=[MinTrials(transition_to='MBM'), MinTrials(transition_to='MBM')], suggested_experiment_status=ExperimentStatus.INITIALIZATION, pausing_criteria=[MaxTrialsAwaitingData(threshold=5)]), GenerationNode(name='MBM', generator_specs=[GeneratorSpec(generator_enum=BoTorch, generator_key_override=None)], transition_criteria=None, suggested_experiment_status=ExperimentStatus.OPTIMIZATION, pausing_criteria=None)]) chosen based on user input and problem structure.
+[INFO 11-28 19:47:16] ax.api.client: Generated new trial 0 with parameters {'motor1': 0.0, 'motor2': 0.0} using GenerationNode CenterOfSearchSpace.
 </pre></div>
 </div>
 </div>
@@ -1226,16 +1226,16 @@ queueserver over HTTP rather than ZMQ.</p>
 Points per iteration : 1
 Total acquisitions   : 10
 Queue item UIDs:
-  ac896617-4782-4e3e-8b6c-c5494eca49d6
-  080daac5-e934-490c-9590-a6dd8fcfcc68
-  392c0111-58b0-4174-a9b2-2057753fe714
-  3115cdc9-f79c-4419-b7b8-064d35f5be12
-  e49d278c-c6a5-4111-9a4b-b93cf5e3d481
-  39db6d99-ccb8-452f-ac92-81a5b6fdfaac
-  e257bed4-9486-4ca8-af6c-4a68491bf139
-  0d58b1c3-b383-4396-9220-d0735cdfd17a
-  1eecb824-8650-412a-8959-721cad415a51
-  904619d9-d5b8-450d-8a9d-0ecf8e8346e9
+  ddf9db4d-bdb4-494c-a9b7-abfb4e768c86
+  fdd31fee-ff84-47a2-afd5-3cded8e5fb73
+  d1d2da8e-baca-49fd-a429-32516de64516
+  2bb6bee7-d03d-4f59-bf5b-28d8c2b1db1c
+  cb9ae0a3-b53b-433c-95c0-313ac6d4769b
+  19b70dca-30e9-433a-94c0-2e03019c743c
+  cf27805a-bb95-4726-a7f7-a5b9fd428afe
+  66bb8f93-604a-4b16-a0b8-71c00e299d4a
+  74c23e2c-f343-41dd-ac48-aa6afdb72088
+  e398bac9-b7d4-4ae5-8838-f359574c8a3e
 </pre></div>
 </div>
 </div>
@@ -1295,9 +1295,9 @@ Queue item UIDs:
       <td>1_0</td>
       <td>COMPLETED</td>
       <td>Sobol</td>
-      <td>178.496119</td>
-      <td>-0.287033</td>
-      <td>-2.274030</td>
+      <td>93.726939</td>
+      <td>2.831966</td>
+      <td>3.717681</td>
     </tr>
     <tr>
       <th>2</th>
@@ -1305,9 +1305,9 @@ Queue item UIDs:
       <td>2_0</td>
       <td>COMPLETED</td>
       <td>Sobol</td>
-      <td>36.707124</td>
-      <td>2.087967</td>
-      <td>1.380387</td>
+      <td>88.302597</td>
+      <td>-2.380159</td>
+      <td>-1.810191</td>
     </tr>
     <tr>
       <th>3</th>
@@ -1315,9 +1315,9 @@ Queue item UIDs:
       <td>3_0</td>
       <td>COMPLETED</td>
       <td>Sobol</td>
-      <td>106.734974</td>
-      <td>3.292003</td>
-      <td>-3.648374</td>
+      <td>151.459109</td>
+      <td>-4.392530</td>
+      <td>2.244235</td>
     </tr>
     <tr>
       <th>4</th>
@@ -1325,9 +1325,9 @@ Queue item UIDs:
       <td>4_0</td>
       <td>COMPLETED</td>
       <td>Sobol</td>
-      <td>74.285834</td>
-      <td>-4.000980</td>
-      <td>2.656926</td>
+      <td>191.043769</td>
+      <td>0.191029</td>
+      <td>-2.813820</td>
     </tr>
     <tr>
       <th>5</th>
@@ -1335,9 +1335,9 @@ Queue item UIDs:
       <td>5_0</td>
       <td>COMPLETED</td>
       <td>MBM</td>
-      <td>408.187937</td>
-      <td>2.159365</td>
-      <td>5.000000</td>
+      <td>15.121758</td>
+      <td>-2.030830</td>
+      <td>3.216756</td>
     </tr>
     <tr>
       <th>6</th>
@@ -1345,9 +1345,9 @@ Queue item UIDs:
       <td>6_0</td>
       <td>COMPLETED</td>
       <td>MBM</td>
-      <td>234.568405</td>
-      <td>4.914293</td>
-      <td>2.029696</td>
+      <td>274.595670</td>
+      <td>-1.714284</td>
+      <td>5.000000</td>
     </tr>
     <tr>
       <th>7</th>
@@ -1355,9 +1355,9 @@ Queue item UIDs:
       <td>7_0</td>
       <td>COMPLETED</td>
       <td>MBM</td>
-      <td>43.790644</td>
-      <td>2.406421</td>
-      <td>0.338114</td>
+      <td>180.983645</td>
+      <td>-4.583156</td>
+      <td>3.444719</td>
     </tr>
     <tr>
       <th>8</th>
@@ -1365,9 +1365,9 @@ Queue item UIDs:
       <td>8_0</td>
       <td>COMPLETED</td>
       <td>MBM</td>
-      <td>376.649054</td>
-      <td>-5.000000</td>
-      <td>4.297561</td>
+      <td>28.239729</td>
+      <td>-1.685680</td>
+      <td>2.865572</td>
     </tr>
     <tr>
       <th>9</th>
@@ -1375,9 +1375,9 @@ Queue item UIDs:
       <td>9_0</td>
       <td>COMPLETED</td>
       <td>MBM</td>
-      <td>22.588034</td>
-      <td>2.661150</td>
-      <td>0.844804</td>
+      <td>5.258283</td>
+      <td>-2.459336</td>
+      <td>2.903226</td>
     </tr>
   </tbody>
 </table>
