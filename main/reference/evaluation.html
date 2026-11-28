@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Evaluation &#8212; Bluesky Adaptive 1.0.2.dev22 documentation</title>
+    <title>Evaluation &#8212; Bluesky Adaptive 1.0.2.dev23 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=76cc2c18"></script>
+    <script src="../_static/documentation_options.js?v=d2b4a801"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -65,7 +65,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev22" />
+  <meta name="docsearch:version" content="1.0.2.dev23" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -605,7 +605,8 @@ its key.</p>
 <p>Subscribe with <code class="docutils literal notranslate"><span class="pre">RE.subscribe(buffer)</span></code> or to a remote document stream, and pass <a class="reference internal" href="#bluesky_adaptive.evaluation.documents.RunEventBuffer.pop" title="bluesky_adaptive.evaluation.documents.RunEventBuffer.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> to
 <a class="reference internal" href="#bluesky_adaptive.evaluation.per_suggestion" title="bluesky_adaptive.evaluation.per_suggestion"><code class="xref py py-func docutils literal notranslate"><span class="pre">per_suggestion()</span></code></a>. Buffers runs that record
 <code class="docutils literal notranslate"><span class="pre">start[&quot;bluesky-adaptive&quot;][&quot;acquisition_order&quot;]</span></code>, as <a class="reference internal" href="plans.html#bluesky_adaptive.plans.default_acquire" title="bluesky_adaptive.plans.default_acquire"><code class="xref py py-func docutils literal notranslate"><span class="pre">default_acquire()</span></code></a> does,
-pairing the n-th event with the n-th suggestion ID. Thread-safe; use one buffer per consumer.</p>
+pairing the n-th event with the n-th suggestion ID. <a class="reference internal" href="#bluesky_adaptive.evaluation.documents.RunEventBuffer.pop" title="bluesky_adaptive.evaluation.documents.RunEventBuffer.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> rejects runs whose stop document records an
+<code class="docutils literal notranslate"><span class="pre">exit_status</span></code> other than <code class="docutils literal notranslate"><span class="pre">&quot;success&quot;</span></code>. Thread-safe; use one buffer per consumer.</p>
 <dl class="field-list simple">
 </dl>
 <dl class="py method">
@@ -633,6 +634,14 @@ pairing the n-th event with the n-th suggestion ID. Thread-safe; use one buffer 
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="bluesky_adaptive.evaluation.documents.RunEventBuffer.stop">
+<span class="sig-name descname"><span class="pre">stop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">doc</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/bluesky_adaptive/evaluation/documents.html#RunEventBuffer.stop"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bluesky_adaptive.evaluation.documents.RunEventBuffer.stop" title="Link to this definition">#</a></dt>
+<dd><p>Record the stop document of buffered runs.</p>
+<dl class="field-list simple">
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="bluesky_adaptive.evaluation.documents.RunEventBuffer.pop">
 <span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">uid</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/bluesky_adaptive/evaluation/documents.html#RunEventBuffer.pop"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bluesky_adaptive.evaluation.documents.RunEventBuffer.pop" title="Link to this definition">#</a></dt>
 <dd><p>Remove a buffered run, and any that started before it, and return its event data by suggestion ID.</p>
@@ -652,6 +661,8 @@ pairing the n-th event with the n-th suggestion ID. Thread-safe; use one buffer 
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt>KeyError</dt><dd><p>If the run is not buffered.</p>
+</dd>
+<dt>RuntimeError</dt><dd><p>If the run’s stop document records an <code class="docutils literal notranslate"><span class="pre">exit_status</span></code> other than <code class="docutils literal notranslate"><span class="pre">&quot;success&quot;</span></code>.</p>
 </dd>
 <dt>ValueError</dt><dd><p>If the number of <code class="docutils literal notranslate"><span class="pre">&quot;primary&quot;</span></code> events differs from the number of suggestion IDs.</p>
 </dd>
@@ -816,6 +827,8 @@ indefinitely. Default is 60.</p>
 </dd>
 <dt>KeyError</dt><dd><p>If the run does not record its acquisition order.</p>
 </dd>
+<dt>RuntimeError</dt><dd><p>If the run’s stop document records an <code class="docutils literal notranslate"><span class="pre">exit_status</span></code> other than <code class="docutils literal notranslate"><span class="pre">&quot;success&quot;</span></code>.</p>
+</dd>
 <dt>ValueError</dt><dd><p>If the number of <code class="docutils literal notranslate"><span class="pre">&quot;primary&quot;</span></code> rows differs from the number of suggestion IDs.</p>
 </dd>
 </dl>
@@ -888,6 +901,7 @@ indefinitely. Default is 60.</p>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.evaluation.documents.RunEventBuffer.start"><code class="docutils literal notranslate"><span class="pre">RunEventBuffer.start()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.evaluation.documents.RunEventBuffer.descriptor"><code class="docutils literal notranslate"><span class="pre">RunEventBuffer.descriptor()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.evaluation.documents.RunEventBuffer.event"><code class="docutils literal notranslate"><span class="pre">RunEventBuffer.event()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.evaluation.documents.RunEventBuffer.stop"><code class="docutils literal notranslate"><span class="pre">RunEventBuffer.stop()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.evaluation.documents.RunEventBuffer.pop"><code class="docutils literal notranslate"><span class="pre">RunEventBuffer.pop()</span></code></a></li>
 </ul>
 </li>

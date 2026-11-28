@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>bluesky_adaptive.evaluation.tiled &#8212; Bluesky Adaptive 1.0.2.dev22 documentation</title>
+    <title>bluesky_adaptive.evaluation.tiled &#8212; Bluesky Adaptive 1.0.2.dev23 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=76cc2c18"></script>
+    <script src="../../../_static/documentation_options.js?v=d2b4a801"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -420,7 +420,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev22" />
+  <meta name="docsearch:version" content="1.0.2.dev23" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -922,10 +922,17 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            If the run has no stop document in Tiled within ``timeout`` seconds.</span>
 <span class="sd">        KeyError</span>
 <span class="sd">            If the run does not record its acquisition order.</span>
+<span class="sd">        RuntimeError</span>
+<span class="sd">            If the run's stop document records an ``exit_status`` other than ``"success"``.</span>
 <span class="sd">        ValueError</span>
 <span class="sd">            If the number of ``"primary"`` rows differs from the number of suggestion IDs.</span>
 <span class="sd">        """</span>
         <span class="n">run</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_wait_for_stop</span><span class="p">(</span><span class="n">uid</span><span class="p">)</span>
+        <span class="n">stop</span> <span class="o">=</span> <span class="n">run</span><span class="o">.</span><span class="n">metadata</span><span class="p">[</span><span class="s2">"stop"</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">stop</span><span class="p">[</span><span class="s2">"exit_status"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"success"</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Run </span><span class="si">{</span><span class="n">uid</span><span class="si">!r}</span><span class="s2"> ended with status </span><span class="si">{</span><span class="n">stop</span><span class="p">[</span><span class="s1">'exit_status'</span><span class="p">]</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">stop</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'reason'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'(no reason given)'</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
         <span class="n">acquisition_order</span> <span class="o">=</span> <span class="n">run</span><span class="o">.</span><span class="n">metadata</span><span class="p">[</span><span class="s2">"start"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bluesky-adaptive"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">ACQUISITION_ORDER_KEY</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">acquisition_order</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span>
