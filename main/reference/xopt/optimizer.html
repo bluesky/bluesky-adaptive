@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Xopt Optimizer &#8212; Bluesky Adaptive 1.0.2.dev23 documentation</title>
+    <title>Xopt Optimizer &#8212; Bluesky Adaptive 1.0.2.dev24 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=d2b4a801"></script>
+    <script src="../../_static/documentation_options.js?v=193d38cc"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -65,7 +65,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev23" />
+  <meta name="docsearch:version" content="1.0.2.dev24" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -600,8 +600,18 @@ No suggestions are registered.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="bluesky_adaptive.xopt.optimizer.XoptOptimizer.get_best_points">
 <span class="sig-name descname"><span class="pre">get_best_points</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/bluesky_adaptive/xopt/optimizer.html#XoptOptimizer.get_best_points"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bluesky_adaptive.xopt.optimizer.XoptOptimizer.get_best_points" title="Link to this definition">#</a></dt>
-<dd><p>Best points from the optimizer.</p>
+<dd><p>Best measured points from the optimizer.</p>
+<p>Only rows with measured outcomes are considered: pending suggestions (registered but without outcomes)
+and failed trials are never returned.</p>
 <dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>Sequence[tuple[int | str, Mapping, Mapping]]</dt><dd><p><code class="docutils literal notranslate"><span class="pre">(trial_id,</span> <span class="pre">parameterization,</span> <span class="pre">outcomes)</span></code> tuples. With a single objective, the best feasible
+measured point; with several objectives or none, every measured point. Empty when no point has
+been measured or, with a single objective, when no measured point is feasible.</p>
+</dd>
+</dl>
+</dd>
 </dl>
 </dd></dl>
 
