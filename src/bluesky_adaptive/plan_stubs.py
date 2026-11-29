@@ -259,7 +259,9 @@ def list_scan_in_run(
             current_position = yield from seq_read(cast(Sequence[Readable], actuators))
         else:
             current_position = None
-        suggestions = route_suggestions(suggestions, starting_position=current_position)
+        suggestions = route_suggestions(
+            suggestions, starting_position=current_position, dimensions=[actuator.name for actuator in actuators]
+        )
 
     suggestion_ids = _suggestion_ids(suggestions)
     plan_args = _unpack_for_list_scan(suggestions, actuators)

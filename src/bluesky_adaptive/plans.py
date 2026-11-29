@@ -99,7 +99,9 @@ def default_acquire(
             current_position = yield from seq_read(cast(Sequence[Readable], actuators))
         else:
             current_position = None
-        suggestions = route_suggestions(suggestions, starting_position=current_position)
+        suggestions = route_suggestions(
+            suggestions, starting_position=current_position, dimensions=[actuator.name for actuator in actuators]
+        )
 
     acquisition_order = [suggestion[ID_KEY] for suggestion in suggestions]
     run_md = dict(md or {})
