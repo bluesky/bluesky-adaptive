@@ -30,10 +30,14 @@ class RunEventBuffer(CallbackBase):
         Number of consecutive ``"primary"`` events that belong to each suggestion, e.g. ``len(energies)`` for a
         ``per_step`` that takes one reading per energy. If given, each data key's value is an array of shape
         ``(events_per_suggestion, *shape)``, even when it is 1. Default is None: one event per suggestion, with each
-        value a single reading.
+        value a single reading. Only the total number of events is checked, so each suggestion must record exactly
+        this many events (one when None): if one suggestion records an extra event, e.g. from a retry, and another
+        records one fewer, events are assigned to the wrong suggestions without an error.
 
     Raises
     ------
+    TypeError
+        If ``events_per_suggestion`` is not an integer, e.g. a float or bool.
     ValueError
         If ``events_per_suggestion`` is less than 1.
     """

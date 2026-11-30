@@ -100,9 +100,10 @@ def test_run_event_buffer_rejects_an_event_count_that_does_not_match_events_per_
         buffer.pop(uid)
 
 
-def test_run_event_buffer_rejects_non_positive_events_per_suggestion():
-    with pytest.raises(ValueError, match="events_per_suggestion"):
-        RunEventBuffer(events_per_suggestion=0)
+@pytest.mark.parametrize(("events_per_suggestion", "error"), [(0, ValueError), (True, TypeError), (2.0, TypeError)])
+def test_run_event_buffer_rejects_invalid_events_per_suggestion(events_per_suggestion, error):
+    with pytest.raises(error, match="events_per_suggestion"):
+        RunEventBuffer(events_per_suggestion=events_per_suggestion)
 
 
 def test_run_event_buffer_pop_drops_runs_that_started_earlier(RE):

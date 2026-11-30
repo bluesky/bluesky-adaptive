@@ -19,11 +19,19 @@ def validate_events_per_suggestion(events_per_suggestion: int | None) -> None:
 
     Raises
     ------
+    TypeError
+        If ``events_per_suggestion`` is not an integer, e.g. a float or bool.
     ValueError
         If ``events_per_suggestion`` is less than 1.
     """
-    if events_per_suggestion is not None and events_per_suggestion < 1:
-        raise ValueError(f"events_per_suggestion must be a positive integer or None, got {events_per_suggestion!r}.")
+    if events_per_suggestion is None:
+        return
+    message = f"events_per_suggestion must be a positive integer or None, got {events_per_suggestion!r}."
+    # bool is an int subclass; reject it so True isn't read as a count of 1.
+    if isinstance(events_per_suggestion, bool) or not isinstance(events_per_suggestion, int):
+        raise TypeError(message)
+    if events_per_suggestion < 1:
+        raise ValueError(message)
 
 
 def check_event_count(
