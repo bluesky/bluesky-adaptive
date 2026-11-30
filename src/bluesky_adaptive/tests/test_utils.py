@@ -83,6 +83,29 @@ def test_route_suggestions_multiple_with_start():
     assert len(result) == 2
 
 
+@pytest.mark.parametrize("coordinate_type", [float, int, np.float32])
+def test_route_suggestions_routes_real_coordinates(coordinate_type):
+    suggestions = [
+        {"x": coordinate_type(100), "flag": True, ID_KEY: "far"},
+        {"x": coordinate_type(1), "flag": False, ID_KEY: "near"},
+    ]
+
+    result = route_suggestions(suggestions, starting_position={"x": 0.0})
+
+    assert result == [suggestions[1], suggestions[0]]
+
+
+@pytest.mark.parametrize("dimensions", [[], ["enabled"]])
+def test_route_suggestions_preserves_order_without_numeric_actuators(dimensions):
+    suggestions = [
+        {"external_temperature": 300.0, "enabled": True, ID_KEY: "first"},
+        {"external_temperature": 310.0, "enabled": False, ID_KEY: "second"},
+        {"external_temperature": 295.0, "enabled": True, ID_KEY: "third"},
+    ]
+
+    assert route_suggestions(suggestions, dimensions=dimensions) == suggestions
+
+
 def test_route_suggestions_visits_each_reported_suggestion_once():
     suggestions = [
         {ID_KEY: 0, "big_r": 152982.84327559808, "toroid_focus:toroidMirror01:r": 1162.0765699687756},

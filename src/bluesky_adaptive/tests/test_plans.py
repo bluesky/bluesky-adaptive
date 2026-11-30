@@ -25,6 +25,7 @@ from bluesky_adaptive.protocols import (
     SupportsStoppingCriteria,
     TrialFaultAware,
 )
+from bluesky_adaptive.utils import route_suggestions
 
 from .conftest import AlwaysSuccessfulStatus, CheckpointableOptimizer, MovableSignal, ReadableSignal
 
@@ -328,7 +329,10 @@ def test_optimize_multiple(RE):
 
 def test_optimize_multiple_with_n_points(RE):
     optimizer = MagicMock(spec=Optimizer)
-    optimizer.suggest.return_value = [{"x1": 0.0, "_id": 0}, {"x1": 0.1, "_id": 1}]
+    optimizer.suggest.return_value = [
+        {"x1": 0.0, "externally_controlled": 300.0, "_id": 0},
+        {"x1": 0.1, "externally_controlled": 310.0, "_id": 1},
+    ]
     evaluation_function = MagicMock(
         spec=EvaluationFunction, return_value=[{"objective": 0.0, "_id": 0}, {"objective": 0.1, "_id": 1}]
     )
@@ -589,7 +593,15 @@ def test_list_scan_in_run_routes_without_actuator_readback(RE):
     def per_step(detectors, step, pos_cache):
         yield from bps.move_per_step(step, pos_cache)
 
-    suggestions = [{"x1": 10.0, "_id": "far"}, {"x1": 1.0, "_id": "near"}]
+    physical_suggestions = [
+        {"x1": 0.0, "_id": 0},
+        {"x1": 100.0, "_id": 1},
+        {"x1": 1.0, "_id": 2},
+        {"x1": 99.0, "_id": 3},
+    ]
+    suggestions = [
+        {**suggestion, "externally_controlled": index * 1_000.0} for index, suggestion in enumerate(physical_suggestions)
+    ]
     movable = MoveOnlySignal("x1", initial_value=0.0)
     acquisition_ids = []
 
@@ -601,7 +613,7 @@ def test_list_scan_in_run_routes_without_actuator_readback(RE):
 
     RE(in_run())
 
-    assert set(acquisition_ids[0]) == {"far", "near"}
+    assert acquisition_ids[0] == tuple(point["_id"] for point in route_suggestions(physical_suggestions))
     suggestion_by_id = {suggestion["_id"]: suggestion for suggestion in suggestions}
     assert movable.value == suggestion_by_id[acquisition_ids[0][-1]]["x1"]
 
@@ -1011,7 +1023,10 @@ def test_default_acquire_records_acquisition_order(RE):
     """Record IDs in scan order rather than incoming suggestion order."""
     movable = MovableSignal("x1", initial_value=-1.0)
     readable = ReadableSignal("objective")
-    suggestions = [{"x1": 10.0, "_id": "far"}, {"x1": 0.0, "_id": "near"}]
+    suggestions = [
+        {"x1": 10.0, "externally_controlled": 300.0, "_id": "far"},
+        {"x1": 0.0, "externally_controlled": 310.0, "_id": "near"},
+    ]
     start_docs = []
 
     def callback(name, doc):

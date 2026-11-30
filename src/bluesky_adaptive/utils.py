@@ -4,6 +4,7 @@ import time
 from collections.abc import Hashable, Mapping, Sequence
 from enum import StrEnum
 from functools import partial
+from numbers import Real
 from typing import Any, cast
 
 import bluesky.preprocessors as bpp
@@ -267,15 +268,45 @@ def _get_route_index(points: np.ndarray, starting_point: np.ndarray | None = Non
     return _validate_route_index(index, num_suggestions)
 
 
-def route_suggestions(suggestions: Sequence[Mapping], starting_position: dict | None = None):
-    """Route suggestions through a shortest open path over routed dimensions."""
-    if len(suggestions) == 1:
+def route_suggestions(
+    suggestions: Sequence[Mapping],
+    starting_position: Mapping | None = None,
+    *,
+    dimensions: Sequence[str] | None = None,
+) -> Sequence[Mapping]:
+    """Order suggestions along a short open path through numeric coordinates.
+
+    Parameters
+    ----------
+    suggestions : Sequence[Mapping]
+        Trial suggestions with parameter values and IDs.
+    starting_position : Mapping or None
+        Starting coordinates for the route, if known.
+    dimensions : Sequence[str] or None
+        Parameter names eligible for routing. By default, consider every
+        parameter in the first suggestion.
+
+    Returns
+    -------
+    Sequence[Mapping]
+        The original suggestions in acquisition order.
+    """
+    if len(suggestions) < 2:
         return suggestions
 
-    dims_to_route = [dim for dim, value in suggestions[0].items() if (dim != ID_KEY) and isinstance(value, float)]
-    points = np.array([[s[dim] for dim in dims_to_route] for s in suggestions])
-    starting_point = np.array([starting_position[dim] for dim in dims_to_route]) if starting_position else None
+    dims_to_route = [
+        dim
+        for dim, value in suggestions[0].items()
+        if dim != ID_KEY
+        and (dimensions is None or dim in dimensions)
+        and isinstance(value, Real)
+        and not isinstance(value, bool)
+    ]
+    if not dims_to_route:
+        return list(suggestions)
 
+    points = np.array([[s[dim] for dim in dims_to_route] for s in suggestions], dtype=float)
+    starting_point = np.array([starting_position[dim] for dim in dims_to_route], dtype=float) if starting_position else None
     return [suggestions[i] for i in _get_route_index(points=points, starting_point=starting_point)]
 
 
