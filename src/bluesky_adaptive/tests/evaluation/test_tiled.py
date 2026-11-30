@@ -14,43 +14,81 @@ from bluesky_adaptive.evaluation.tiled import TiledQueueItemRuns, TiledRunPoller
 from ..conftest import re_manager
 
 
-def tiled_run(acquisition_order: list[str], x1: list[float], *, stopped: bool = True) -> MagicMock:
+def tiled_run(acquisition_order: list[str], columns: dict[str, list], *, stopped: bool = True) -> MagicMock:
     """Mimic the BlueskyRun client that Tiled serves for a default_acquire run."""
     run = MagicMock()
     run.metadata = {"start": {"bluesky-adaptive": {"acquisition_order": acquisition_order}}}
     if stopped:
         run.metadata["stop"] = {"exit_status": "success"}
     primary = run["primary"]
-    primary.metadata = {"data_keys": {"x1": {"source": "x1", "dtype": "number", "shape": []}}}
-    primary["x1"].read.return_value = np.array(x1)
+    primary.metadata = {
+        "data_keys": {
+            key: {"source": key, "dtype": "number" if np.ndim(values) == 1 else "array", "shape": list(np.shape(values)[1:])}
+            for key, values in columns.items()
+        }
+    }
+    clients = {key: MagicMock(**{"read.return_value": np.array(values)}) for key, values in columns.items()}
+    primary.__getitem__.side_effect = clients.__getitem__
     return run
 
 
 def test_tiled_run_poller_waits_for_the_run_to_stop(monkeypatch):
     client = {}
     # Between polls the writer catches up: the run appears mid-acquisition, then stops.
-    writes = iter([tiled_run(["near", "far"], [0.5], stopped=False), tiled_run(["near", "far"], [0.5, 5.0])])
+    writes = iter([tiled_run(["near", "far"], {"x1": [0.5]}, stopped=False), tiled_run(["near", "far"], {"x1": [0.5, 5.0]})])
     monkeypatch.setattr(time, "sleep", lambda seconds: client.update(uid=next(writes)))
 
     assert TiledRunPoller(client)("uid") == {"near": {"x1": 0.5}, "far": {"x1": 5.0}}
 
 
 def test_tiled_run_poller_times_out_while_the_run_is_open():
-    poller = TiledRunPoller({"uid": tiled_run(["near"], [0.5], stopped=False)}, poll_interval=0.01, timeout=0.05)
+    poller = TiledRunPoller({"uid": tiled_run(["near"], {"x1": [0.5]}, stopped=False)}, poll_interval=0.01, timeout=0.05)
 
     with pytest.raises(TimeoutError):
         poller("uid")
 
 
 def test_tiled_run_poller_rejects_rows_that_do_not_match_the_acquisition_order():
-    poller = TiledRunPoller({"uid": tiled_run(["near", "far"], [0.5])})
+    poller = TiledRunPoller({"uid": tiled_run(["near", "far"], {"x1": [0.5]})})
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="recorded 1 'primary' events for data key 'x1', but expected 2"):
+        poller("uid")
+
+
+@pytest.mark.parametrize(
+    ("n", "columns", "expected"),
+    [
+        (
+            2,
+            {"x1": [0.5, 0.6, 5.0, 5.1], "image": [[1, 2], [3, 4], [5, 6], [7, 8]]},
+            {"near": {"x1": [0.5, 0.6], "image": [[1, 2], [3, 4]]}, "far": {"x1": [5.0, 5.1], "image": [[5, 6], [7, 8]]}},
+        ),
+        (
+            1,
+            {"x1": [0.5, 5.0], "image": [[1, 2], [5, 6]]},
+            {"near": {"x1": [0.5], "image": [[1, 2]]}, "far": {"x1": [5.0], "image": [[5, 6]]}},
+        ),
+    ],
+    ids=["two-rows", "one-row"],
+)
+def test_tiled_run_poller_stacks_the_rows_of_each_suggestion(n, columns, expected):
+    data = TiledRunPoller({"uid": tiled_run(["near", "far"], columns)}, events_per_suggestion=n)("uid")
+
+    assert list(data) == ["near", "far"]
+    for events in data.values():
+        assert {key: value.shape for key, value in events.items()} == {"x1": (n,), "image": (n, 2)}
+    np.testing.assert_equal(data, expected)
+
+
+def test_tiled_run_poller_rejects_a_row_count_that_does_not_match_events_per_suggestion():
+    poller = TiledRunPoller({"uid": tiled_run(["near", "far"], {"x1": [0.5, 0.5, 5.0]})}, events_per_suggestion=2)
+
+    with pytest.raises(ValueError, match="recorded 3 'primary' events for data key 'x1', but expected 4"):
         poller("uid")
 
 
 def test_tiled_run_poller_rejects_runs_without_an_acquisition_order():
-    run = tiled_run(["near"], [0.5])
+    run = tiled_run(["near"], {"x1": [0.5]})
     # Plans other than default_acquire, e.g. bluesky.plans.scan, do not record the acquisition order.
     run.metadata["start"] = {"plan_name": "scan"}
 
@@ -61,15 +99,15 @@ def test_tiled_run_poller_rejects_runs_without_an_acquisition_order():
 @pytest.mark.parametrize("exit_status", ["fail", "abort"])
 def test_tiled_run_poller_rejects_runs_that_did_not_succeed(exit_status):
     # The row count matches the acquisition order, so only the exit status shows the run is incomplete.
-    run = tiled_run(["near"], [0.5])
+    run = tiled_run(["near"], {"x1": [0.5]})
     run.metadata["stop"] = {"exit_status": exit_status, "reason": "detector timed out"}
 
     with pytest.raises(RuntimeError, match=exit_status):
         TiledRunPoller({"uid": run})("uid")
 
 
-@pytest.mark.parametrize("settings", [{"poll_interval": 0}, {"timeout": -1}])
-def test_tiled_run_poller_rejects_invalid_polling_settings(settings):
+@pytest.mark.parametrize("settings", [{"poll_interval": 0}, {"timeout": -1}, {"events_per_suggestion": 0}])
+def test_tiled_run_poller_rejects_invalid_settings(settings):
     with pytest.raises(ValueError):
         TiledRunPoller({}, **settings)
 

@@ -1,5 +1,6 @@
 from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
 from bluesky import SupplementalData
 from bluesky.plan_stubs import one_nd_step, pause
@@ -12,7 +13,7 @@ from bluesky_adaptive.evaluation.documents import RunEventBuffer
 from bluesky_adaptive.plans import default_acquire, optimize
 from bluesky_adaptive.protocols import OptimizationProblem, Optimizer
 
-from ..conftest import MovableSignal, ReadableSignal
+from ..conftest import MovableSignal, ReadableSignal, per_step_reading_at_each
 
 
 @pytest.fixture()
@@ -65,8 +66,43 @@ def test_run_event_buffer_rejects_more_than_one_event_per_suggestion(RE):
         default_acquire([{"x1": 1.0, "_id": 0}], [MovableSignal("x1")], [ReadableSignal("det")], per_step=read_twice)
     )
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="recorded 2 'primary' events, but expected 1"):
         buffer.pop(uid)
+
+
+@pytest.mark.parametrize("energies", [[10.0], [10.0, 20.0]], ids=["one-event", "two-events"])
+def test_run_event_buffer_stacks_the_events_of_each_suggestion(RE, energies):
+    buffer = RunEventBuffer(events_per_suggestion=len(energies))
+    RE.subscribe(buffer)
+    per_step = per_step_reading_at_each(MovableSignal("energy"), energies)
+    suggestions = [{"x1": 5.0, "_id": "far"}, {"x1": 0.5, "_id": "near"}]
+    (uid,) = RE(default_acquire(suggestions, [MovableSignal("x1")], [ReadableSignal("det")], per_step=per_step))
+
+    data = buffer.pop(uid)
+
+    # Routing acquires "near" first from x1=0.0; each of its events reads x1 at one of the energies.
+    assert list(data) == ["near", "far"]
+    n = len(energies)
+    for suggestion_id, x1 in [("near", 0.5), ("far", 5.0)]:
+        events = data[suggestion_id]
+        assert {key: value.shape for key, value in events.items()} == {"x1": (n,), "det": (n,), "energy": (n,)}
+        np.testing.assert_equal(events, {"x1": [x1] * n, "det": [0.0] * n, "energy": energies})
+
+
+def test_run_event_buffer_rejects_an_event_count_that_does_not_match_events_per_suggestion(RE):
+    buffer = RunEventBuffer(events_per_suggestion=3)
+    RE.subscribe(buffer)
+    per_step = per_step_reading_at_each(MovableSignal("energy"), [10.0, 20.0])
+    suggestions = [{"x1": 1.0, "_id": 0}, {"x1": 2.0, "_id": 1}]
+    (uid,) = RE(default_acquire(suggestions, [MovableSignal("x1")], [ReadableSignal("det")], per_step=per_step))
+
+    with pytest.raises(ValueError, match="recorded 4 'primary' events, but expected 6"):
+        buffer.pop(uid)
+
+
+def test_run_event_buffer_rejects_non_positive_events_per_suggestion():
+    with pytest.raises(ValueError, match="events_per_suggestion"):
+        RunEventBuffer(events_per_suggestion=0)
 
 
 def test_run_event_buffer_pop_drops_runs_that_started_earlier(RE):

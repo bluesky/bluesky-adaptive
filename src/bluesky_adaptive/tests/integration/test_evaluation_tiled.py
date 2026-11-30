@@ -5,6 +5,7 @@ import warnings
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
 from bluesky.plans import count
 from bluesky.run_engine import RunEngine
@@ -21,7 +22,7 @@ from bluesky_adaptive.evaluation.tiled import TiledQueueItemRuns, TiledRunPoller
 from bluesky_adaptive.plans import default_acquire, optimize
 from bluesky_adaptive.protocols import OptimizationProblem, Optimizer
 
-from ..conftest import MovableSignal, ReadableSignal, re_manager
+from ..conftest import MovableSignal, ReadableSignal, per_step_reading_at_each, re_manager
 
 pytestmark = pytest.mark.integration
 
@@ -94,6 +95,25 @@ def test_tiled_run_poller_waits_until_tiled_writer_has_written_every_row(writer_
         assert [outcome for outcome, _ in itertools.groupby(outcomes)] == ["waiting", "complete"]
     finally:
         tiled_server.close()
+
+
+def test_tiled_run_poller_reads_several_events_per_suggestion_as_run_event_buffer_does(tiled_client) -> None:
+    RE = RunEngine({})
+    RE.subscribe(TiledWriter(tiled_client))
+    buffer = RunEventBuffer(events_per_suggestion=2)
+    RE.subscribe(buffer)
+    per_step = per_step_reading_at_each(MovableSignal("energy"), [10.0, 20.0])
+    suggestions = [{"x1": 5.0, "_id": "far"}, {"x1": 0.5, "_id": "near"}]
+    (uid,) = RE(default_acquire(suggestions, [MovableSignal("x1")], [ReadableSignal("det")], per_step=per_step))
+    poller = TiledRunPoller(tiled_client, events_per_suggestion=2, timeout=10)
+
+    np.testing.assert_equal(poller(uid), buffer.pop(uid))
+    evaluation_function = per_suggestion(lambda data: {"objective": float(np.sum(data["x1"] * data["energy"]))}, poller)
+    # Routing acquires "near" first from x1=0.0; each suggestion's two events read its x1 at energies 10 and 20.
+    assert evaluation_function(uid, suggestions) == [
+        {"objective": 15.0, "_id": "near"},
+        {"objective": 150.0, "_id": "far"},
+    ]
 
 
 @pytest.fixture()

@@ -1,7 +1,9 @@
 import time
+from functools import partial
 from typing import Any
 from unittest.mock import MagicMock
 
+from bluesky.plan_stubs import mv, one_nd_step, trigger_and_read
 from bluesky.protocols import HasHints, HasParent, Hints, NamedMovable, Readable, Status
 from bluesky_queueserver_api.zmq import REManagerAPI
 
@@ -63,6 +65,17 @@ class MovableSignal(ReadableSignal, NamedMovable):
     def set(self, value: float) -> Status:
         self._value = value
         return AlwaysSuccessfulStatus()
+
+
+def per_step_reading_at_each(movable, values):
+    """Return a default_acquire per_step that moves to the suggestion, then reads once with movable at each value."""
+
+    def take_reading(devices):
+        for value in values:
+            yield from mv(movable, value)
+            yield from trigger_and_read([*devices, movable])
+
+    return partial(one_nd_step, take_reading=take_reading)
 
 
 def re_manager(*, running=None, queued=(), history=()):

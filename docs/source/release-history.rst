@@ -107,6 +107,12 @@ Features
   ``QueueserverAgent`` passes its ``metadata`` and the callbacks registered with ``subscribe``, which include an
   ``OptimizationLogger`` by default. Like ``Agent``, it generates an ``optimization_uid``, exposes it, and accepts
   it.
+* ``RunEventBuffer`` and ``TiledRunPoller`` accept ``events_per_suggestion`` to read runs whose ``per_step`` takes
+  several readings per suggestion, such as an energy scan or repeats. Each block of that many consecutive
+  ``"primary"`` events belongs to one suggestion, and each data key's value is an array of shape
+  ``(events_per_suggestion, *shape)``. Without it, each suggestion still has exactly one event. When the number of
+  events does not match, both raise ``ValueError`` stating the expected and found counts
+  (`#122 <https://github.com/bluesky/bluesky-adaptive/issues/122>`_).
 
 Deprecations
 ............

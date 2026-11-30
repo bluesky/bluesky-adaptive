@@ -13,9 +13,11 @@ except ImportError as e:
         "Install them with: pip install bluesky-adaptive[tiled]"
     ) from e
 
+import numpy as np
 from event_model import RunStart
 
 from ..plans import ACQUISITION_ORDER_KEY
+from ._by_suggestion import check_event_count, stack_by_suggestion, validate_events_per_suggestion
 from ._queue_items import finished_item_run_uids
 
 if TYPE_CHECKING:
@@ -33,7 +35,9 @@ class TiledRunPoller:
     Pass an instance to :func:`~bluesky_adaptive.evaluation.per_suggestion`. Every call polls Tiled until the run has a
     stop document, so the run's documents may reach Tiled after the acquisition plan returns, e.g. through a separate
     ``TiledWriter`` service. Reads runs that record ``start["bluesky-adaptive"]["acquisition_order"]``, such as from
-    :func:`~bluesky_adaptive.plans.default_acquire`, pairing the n-th ``"primary"`` row with the n-th suggestion ID.
+    :func:`~bluesky_adaptive.plans.default_acquire`. Each ``"primary"`` row in Tiled holds one event. By default the
+    n-th row belongs to the n-th suggestion ID; with ``events_per_suggestion``, the n-th block of that many consecutive
+    rows does.
 
     Parameters
     ----------
@@ -45,21 +49,35 @@ class TiledRunPoller:
     timeout : float | None, optional
         Seconds to wait for the run's stop document before raising :class:`TimeoutError`, or ``None`` to wait
         indefinitely. Default is 60.
+    events_per_suggestion : int | None, optional
+        Number of consecutive ``"primary"`` events that belong to each suggestion, e.g. ``len(energies)`` for a
+        ``per_step`` that takes one reading per energy. If given, each data key's value is an array of shape
+        ``(events_per_suggestion, *shape)``, even when it is 1. Default is None: one event per suggestion, with each
+        value a single reading.
 
     Raises
     ------
     ValueError
-        If ``poll_interval`` is not positive or ``timeout`` is negative.
+        If ``poll_interval`` is not positive, ``timeout`` is negative, or ``events_per_suggestion`` is less than 1.
     """
 
-    def __init__(self, client: Container, *, poll_interval: float = 0.5, timeout: float | None = 60.0) -> None:
+    def __init__(
+        self,
+        client: Container,
+        *,
+        poll_interval: float = 0.5,
+        timeout: float | None = 60.0,
+        events_per_suggestion: int | None = None,
+    ) -> None:
         if poll_interval <= 0:
             raise ValueError(f"poll_interval must be positive, got {poll_interval!r}.")
         if timeout is not None and timeout < 0:
             raise ValueError(f"timeout must be non-negative or None, got {timeout!r}.")
+        validate_events_per_suggestion(events_per_suggestion)
         self._client = client
         self._poll_interval = poll_interval
         self._timeout = timeout
+        self._events_per_suggestion = events_per_suggestion
 
     def __call__(self, uid: str) -> dict[Hashable, dict[str, Any]]:
         """Wait for a run to stop and return its ``"primary"`` data keyed by suggestion ID.
@@ -72,7 +90,9 @@ class TiledRunPoller:
         Returns
         -------
         dict[Hashable, dict[str, Any]]
-            Each ``"primary"`` row as a mapping of data key to value, keyed by suggestion ID in acquisition order.
+            Each ``"primary"`` row as a mapping of data key to value, keyed by suggestion ID in acquisition order. With
+            ``events_per_suggestion``, each data key's value is an array of shape ``(events_per_suggestion, *shape)``,
+            where ``shape`` is the data key's shape.
 
         Raises
         ------
@@ -83,7 +103,8 @@ class TiledRunPoller:
         RuntimeError
             If the run's stop document records an ``exit_status`` other than ``"success"``.
         ValueError
-            If the number of ``"primary"`` rows differs from the number of suggestion IDs.
+            If a data key's number of ``"primary"`` rows differs from the number of suggestion IDs times
+            ``events_per_suggestion`` (1 when None).
         """
         run = self._wait_for_stop(uid)
         stop = run.metadata["stop"]
@@ -99,7 +120,11 @@ class TiledRunPoller:
             )
         stream = run[_PRIMARY_STREAM]
         # Read each data key on its own: reading a whole stream at once is not supported for every data format.
-        columns = {key: stream[key].read() for key in stream.metadata["data_keys"]}
+        columns = {key: np.asarray(stream[key].read()) for key in stream.metadata["data_keys"]}
+        for key, column in columns.items():
+            check_event_count(uid, acquisition_order, len(column), self._events_per_suggestion, data_key=key)
+        if self._events_per_suggestion is not None:
+            return stack_by_suggestion(acquisition_order, columns, self._events_per_suggestion)
         rows = [dict(zip(columns, values, strict=True)) for values in zip(*columns.values(), strict=True)]
         return dict(zip(acquisition_order, rows, strict=True))
 
