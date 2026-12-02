@@ -54,7 +54,7 @@ class Scipy(_BaseAgent, Generic[TUid]):
         self._acquisition_plan = acquisition_plan
         self.timeout = kwargs.pop("timeout", 200)
         self.optimizer = InteractiveOptimizer(self.inner, timeout=self.timeout)
-        self.optimizer.force_resiliance = self.resiliance = kwargs.pop("resiliance", True)
+        self.optimizer.FORCE_RESILIANCE = self.resiliance = kwargs.pop("resiliance", True)
         super().__init__(optimization_uid=optimization_uid, metadata=metadata)
         self.sessioning = kwargs.pop("sessioning", True)
 
@@ -211,10 +211,8 @@ class Scipy(_BaseAgent, Generic[TUid]):
 
         ``acquisition_plan_kwargs`` are passed to the acquisition plan on every acquisition of this call.
         """
-        if self.optimizer.final is not None:
+        if self.optimizer.final is not None:  # this is semi legacy in control flow, used now for progressive refining
             self.config.initial = self.optimizer.final.x
-            self.optimizer = InteractiveOptimizer(self.inner, timeout=self.timeout)
-            self.optimizer.force_resiliance = self.resiliance
         optimize_plan = optimize(
             self.to_optimization_problem(),
             iterations=iterations,

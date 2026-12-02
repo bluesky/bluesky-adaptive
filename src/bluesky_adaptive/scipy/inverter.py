@@ -33,14 +33,21 @@ class InteractiveOptimizer(Optimizer):
         self.POLL_TIMEOUT = 0.1  # also hidden for now
         self._params: list[str] = [dof.parameter_name for dof in config.dofs]
         self._objective: Objective = config.objective
-        self._scale = np.ones(len(config.dofs))
+        self._bounds: list[tuple[float, float]]
+        self._scale: np.ndarray | list[float] = np.ones(len(config.dofs))
         self._active: dict[int, _Request] = OrderedDict()
         self._increment: int = 0
+
+        if config.rescale is not None:
+            if isinstance(config.rescale, list):
+                self._scale = config.rescale   # pyright: ignore[reportOperatorIssue]
+            else:
+                self._scale *= config.rescale
 
         self._queue: Queue[_Request]
         self._thread_monitor: Future
         self._thread_start: Event
-        self.intermediate: OptimizeResult | ScipyResult | None = None
+        self.intermediate: OptimizeResult | ScipyResult | None = None  # only a source of truth at term
         self.final: OptimizeResult | ScipyResult | None = None
         self.session(timeout=timeout)
 
@@ -49,7 +56,7 @@ class InteractiveOptimizer(Optimizer):
         Set record of optimal point.
 
         Generic callback used by InteractiveOptimizer for bookkeeping. Overriding/wrapping its behavior can be done through
-        the optimizer normalizer. operation between runs is fine
+        the optimizer normalizer. This instance callback pierces self so intermediate is racy, and only truthful in terminal
         """
         if self.intermediate and self.intermediate.fun < intermediate_result.fun:
             return
@@ -103,23 +110,19 @@ class InteractiveOptimizer(Optimizer):
         self.SUGGESTION_TIMEOUT = timeout
         self.intermediate = None
         if self.final is not None:
-            self._default_callback(self.final)
+            self.intermediate = self.final
 
         # there are some config options which can change between runs, this just allows updates to these config values
         config = self.config
-
-        if config.rescale is not None:
-            if isinstance(config.rescale, list):
-                self._scale = config.rescale
-            else:
-                self._scale *= config.rescale  # pyright: ignore[reportOperatorIssue], threads=4
-
         kw: dict = {}
+
+        self._bounds = []
+        for ind, dof in enumerate(config.dofs):
+            self._bounds.append(tuple(np.array(dof.bounds) / self._scale[ind]))
+        kw["bounds"] = self._bounds
+
         if config.max_iter is not None:
-            if config.optimizer is not SCP.TRUST_CONSTR:
-                kw["max_iter"] = config.max_iter
-            else:
-                kw["maxiter"] = config.max_iter
+            kw["maxiter"] = config.max_iter
 
         if config.eps is not None:
             kw["eps"] = config.eps
@@ -206,8 +209,9 @@ class InteractiveOptimizer(Optimizer):
 
         suggestions = []
         for id, req in reqs:
-            x = req.args
-            vector = [x_n * s for s, x_n in zip(self._scale, x, strict=True)]
+            x = np.array(req.args)
+            bounds = np.array(self._bounds).T
+            vector = np.clip(x, bounds[0], bounds[1]) * self._scale
 
             suggestion = dict(zip(self._params, vector, strict=True))
             suggestion[ID_KEY] = id
