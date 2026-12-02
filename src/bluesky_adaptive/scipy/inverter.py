@@ -2,7 +2,7 @@
 
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import FIRST_EXCEPTION, Future, wait
 from dataclasses import dataclass
 from itertools import islice
 from queue import Empty, Queue
@@ -57,6 +57,42 @@ class InteractiveOptimizer(Optimizer):
         self.intermediate = intermediate_result
         self.intermediate.nit = self._increment  # type: ignore
 
+    def _instance(self, queue, thread_monitor, thread_start, kw: dict):
+        """Generate instance closures (separation for testing)."""
+        def cost(x):  # thread safety needs timeout so there is not infinite hang on programs
+            """Cooperative thread that defers evaluation of cost call by scipy to the run engine."""
+            req = _Request(args=x, future=Future())
+            queue.put(req)
+            thread_start.set()
+            return req.future.result(timeout=self.SUGGESTION_TIMEOUT)
+
+        def map(fn, iterable, *extras, **kwargs):
+            """Alternate to cost that allows more than one suggestion to be submitted."""
+            reqs = []
+            for x in iterable:
+                future = Future()
+                req = _Request(args=x, future=future)
+                queue.put(req)
+                reqs.append(future)
+                thread_start.set()
+            wait(reqs, timeout=self.SUGGESTION_TIMEOUT, return_when=FIRST_EXCEPTION)
+            return [future.result for future in reqs if future.done()]
+
+        def mini_worker():
+            try:
+                kw["workers"] = map
+                res = self.optimizer.call(cost, self._default_callback, kws=kw)
+                thread_monitor.set_result(res)
+            except (KeyboardInterrupt, TimeoutError) as e:
+                # have to have timeout, so made it that it can be restored to its state on agent auto reboot
+                if self.intermediate:
+                    thread_monitor.set_result(self.intermediate)
+                else:
+                    thread_monitor.set_exception(e)
+            except Exception as e:
+                thread_monitor.set_exception(e)
+        return cost, map, mini_worker
+
     def session(self, timeout: int | None = None):
         """
         Through path for initialization and stateful reinitialization of optimization.
@@ -76,10 +112,9 @@ class InteractiveOptimizer(Optimizer):
             if isinstance(config.rescale, list):
                 self._scale = config.rescale
             else:
-                self._scale *= config.rescale  # pyright: ignore[reportOperatorIssue]
+                self._scale *= config.rescale  # pyright: ignore[reportOperatorIssue], threads=4
 
         kw: dict = {}
-        self._thread_pool = None
         if config.max_iter is not None:
             if config.optimizer is not SCP.TRUST_CONSTR:
                 kw["max_iter"] = config.max_iter
@@ -90,40 +125,11 @@ class InteractiveOptimizer(Optimizer):
             kw["eps"] = config.eps
 
         # cost+mini_worker are instance/thread specific. All their bindings should be in local and not keep track of self
-        # therefore they are fully defined as closure and their references go stale when new session is called
+        # therefore they are fully defined as closures and their references go stale when new session is called
         _queue = self._queue = Queue()
         _thread_monitor = self._thread_monitor = Future()
         _thread_start = self._thread_start = Event()
-
-        def cost(x):  # thread safety needs timeout so there is not infinite hang on programs
-            """Cooperative thread that defers evaluation of cost call by scipy to the run engine."""
-            req = _Request(args=x, future=Future())
-            _queue.put(req)
-            _thread_start.set()
-            res = req.future.result(timeout=self.SUGGESTION_TIMEOUT)
-            if res is None:
-                raise ValueError("return value is not present")
-
-            return res
-
-        def mini_worker():
-            try:
-                if config.threads:
-                    with ThreadPoolExecutor(max_workers=config.threads) as pool:
-                        kw["workers"] = pool.map
-                        res = self.optimizer.call(cost, self._default_callback, kws=kw)
-                else:
-                    res = self.optimizer.call(cost, self._default_callback, kws=kw)
-
-                _thread_monitor.set_result(res)
-            except (KeyboardInterrupt, TimeoutError) as e:
-                # have to have timeout, so made it that it can be restored to its state on agent auto reboot
-                if self.intermediate:
-                    _thread_monitor.set_result(self.intermediate)
-                else:
-                    _thread_monitor.set_exception(e)
-            except Exception as e:
-                _thread_monitor.set_exception(e)
+        _, _, mini_worker = self._instance(_queue, _thread_monitor, _thread_start, kw=kw)
 
         self._t = Thread(target=mini_worker, name="optimizer", daemon=True)  # daemon so side thread wiped for error on main
         self._t.start()

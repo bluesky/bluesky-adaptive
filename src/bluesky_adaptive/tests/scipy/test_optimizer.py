@@ -29,7 +29,7 @@ def optimizer_prep():
     dof1 = RangeDOF(actuator=movable1, bounds=(0, 10), parameter_type="float")
     dof2 = RangeDOF(actuator=movable2, bounds=(0, 10), parameter_type="float")
     objective = Objective(name="test_objective", minimize=False)
-    config = ScipyCFG(dofs=[dof1, dof2], objective=objective, threads=4, rescale=[2.0, 3.0], eps=0.5)
+    config = ScipyCFG(dofs=[dof1, dof2], objective=objective, rescale=[2.0, 3.0], eps=0.5)
     inner = Minimize(config)
     return InteractiveOptimizer(inner, timeout=1)
 
@@ -115,42 +115,6 @@ def test_scipy_optimizer_SHGO_specific(mock_evaluation_function, mock_acquisitio
     inner = SHGO(config)
     opt = InteractiveOptimizer(inner, timeout=1)
     assert opt.final is None  # No optimization run yet
-    opt.close()
-
-
-def test_scipy_optimizer_threads_none(mock_evaluation_function, mock_acquisition_plan):
-    """Test ScipyOptimizer with threads=None (no parallelization)."""
-    movable = MovableSignal(name="test_movable")
-    dof = RangeDOF(actuator=movable, bounds=(0, 10), parameter_type="float")
-    objective = Objective(name="test_objective", minimize=False)
-
-    config = ScipyCFG(
-        dofs=[dof],
-        objective=objective,
-        threads=None,
-    )
-
-    inner = Minimize(config)
-    opt = InteractiveOptimizer(inner, timeout=1)
-    assert opt._thread_pool is None  # No thread pool when threads=None
-    opt.close()
-
-
-def test_scipy_optimizer_threads_multiple(mock_evaluation_function, mock_acquisition_plan):
-    """Test ScipyOptimizer with multiple threads."""
-    movable = MovableSignal(name="test_movable")
-    dof = RangeDOF(actuator=movable, bounds=(0, 10), parameter_type="float")
-    objective = Objective(name="test_objective", minimize=False)
-
-    config = ScipyCFG(
-        dofs=[dof],
-        objective=objective,
-        threads=2,
-    )
-
-    inner = Minimize(config)
-    opt = InteractiveOptimizer(inner, timeout=1)
-    # Configuration accepted
     opt.close()
 
 

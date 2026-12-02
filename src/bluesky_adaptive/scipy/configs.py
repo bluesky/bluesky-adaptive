@@ -148,4 +148,3 @@ class ScipyCFG:
     rescale: Sequence[float] | float | None = None
     max_iter: int | None = 100
     eps: float | None = None
-    threads: int | None = None
