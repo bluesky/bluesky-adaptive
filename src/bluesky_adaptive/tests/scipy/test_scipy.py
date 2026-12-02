@@ -389,13 +389,16 @@ def test_scipy_large_rescale_factors(mock_evaluation_function, mock_acquisition_
 def test_suggest_after_final_optimization(secoundary_agent_prep):
     """Test suggest() after final optimization returns final result parameterization."""
     # Set final optimization result
-    secoundary_agent_prep.optimizer.final = ScipyResult(
+    # 12/2/26 behaviour change: goes under force_resiliance
+    # now thread_monitor is to be used to set result. final is a rbv for stateful/persistance
+    res = ScipyResult(
         x=[7.0],
         fun=0.95,
         nit=20,
         status=0,
     )
-
+    secoundary_agent_prep.optimizer._thread_monitor.set_result(res)
+    secoundary_agent_prep.optimizer.FORCE_RESILIANCE = True
     suggestions = secoundary_agent_prep.optimizer.suggest()
     assert len(suggestions) == 1
     assert suggestions[0]["test_movable"] == 7.0

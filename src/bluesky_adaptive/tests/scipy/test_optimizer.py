@@ -193,7 +193,7 @@ def test_get_best_points_scaling(optimizer_prep):
     best = optimizer_prep.get_best_points()
     assert isinstance(best, list)
     assert len(best) == 3  # (trial_idx, params_dict, metrics_dict)
-    assert best[0] == 14  # nit - 1
+    assert best[0] == 15
     assert "test_movable1" in best[1]
     assert "test_movable2" in best[1]
     optimizer_prep.close()
@@ -261,7 +261,7 @@ def test_ingest_raises_on_unknown_id(optimizer_prep):
 def test_ingest_force_resiliance_skips_unknown_id(optimizer_prep):
     """Test ingest() with force_resiliance=True skips unknown IDs."""
     # Enable resiliance
-    optimizer_prep.force_resiliance = True
+    optimizer_prep.FORCE_RESILIANCE = True
 
     # This should NOT raise (unknown IDs are skipped)
     optimizer_prep.ingest([{"test_movable1": 5.0, "test_movable2": 5.0, "test_objective": 0.5, ID_KEY: 999}])
@@ -334,13 +334,19 @@ def test_scipy_optimizer_session_reinit(mock_evaluation_function, mock_acquisiti
 
     inner = Minimize(config)
     opt = InteractiveOptimizer(inner, timeout=1)
-    opt.suggest(1)
+    opt.FORCE_RESILIANCE = False
+    with opt:
+        print(opt.suggest(1))
+        print(opt._queue.qsize())
 
     # Call session to reinitialize
-    opt.session(config, timeout=1)
+    with opt.session(timeout=1):
+        print(opt.suggest(1))
+        print(opt._queue.qsize())
+    print("closed:", opt._active)
     # State should be reset
-    assert opt._increment == 1
-    assert len(opt._active) == 1
+    assert opt._increment == 2
+    assert len(opt._active) == 2
     opt.close()
 
 
@@ -356,7 +362,7 @@ def test_get_best_points_intermediate_only(optimizer_prep):
 
     best = optimizer_prep.get_best_points()
     assert len(best) == 3
-    assert best[0] == 4  # nit - 1
+    assert best[0] == 5
     optimizer_prep.close()
 
 

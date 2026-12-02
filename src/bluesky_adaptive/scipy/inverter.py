@@ -4,6 +4,8 @@ from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
+from itertools import islice
+from queue import Empty, Queue
 from threading import Event, Thread
 from typing import Any, cast
 
@@ -25,44 +27,56 @@ class InteractiveOptimizer(Optimizer):
     """An optimizer object to supply an interactive interface for the scipy optimizers, with some caveats."""
 
     def __init__(self, optimizer: InnerOptimizer, config: ScipyCFG | None = None, timeout: int | None = 200):
+        self.config = config = config if config else optimizer.config
         self.optimizer = optimizer
-        self.session(config=config if config else optimizer.config, timeout=timeout)
+        self.FORCE_RESILIANCE = False  # kinda hidden for now
+        self.POLL_TIMEOUT = 0.1  # also hidden for now
+        self._params: list[str] = [dof.parameter_name for dof in config.dofs]
+        self._objective: Objective = config.objective
+        self._scale = np.ones(len(config.dofs))
+        self._active: dict[int, _Request] = OrderedDict()
+        self._increment: int = 0
 
-    def session(self, config: ScipyCFG, timeout: int | None = None):
+        self._queue: Queue[_Request]
+        self._thread_monitor: Future
+        self._thread_start: Event
+        self.intermediate: OptimizeResult | ScipyResult | None = None
+        self.final: OptimizeResult | ScipyResult | None = None
+        self.session(timeout=timeout)
+
+    def _default_callback(self, intermediate_result: OptimizeResult | ScipyResult):
+        """
+        Set record of optimal point.
+
+        Generic callback used by InteractiveOptimizer for bookkeeping. Overriding/wrapping its behavior can be done through
+        the optimizer normalizer. operation between runs is fine
+        """
+        if self.intermediate and self.intermediate.fun < intermediate_result.fun:
+            return
+
+        self.intermediate = intermediate_result
+        self.intermediate.nit = self._increment  # type: ignore
+
+    def session(self, timeout: int | None = None):
         """
         Through path for initialization and stateful reinitialization of optimization.
 
         derived so that mutiple initializations and lifetimes can be used for optimization.
         Such as the standard ScipyOptimizer(...) call or a following "with"
         """
-        self._params: list[str] = [dof.parameter_name for dof in config.dofs]
-        self._increment: int = 0
-        self._objective: Objective = config.objective
-        self.force_resiliance = False  # kinda hidden for now
-        self._scale = np.ones(len(config.dofs))
-        self._active: dict[int, _Request] = OrderedDict()
-        self.intermediate: OptimizeResult | ScipyResult | None = None
-        self.final: OptimizeResult | ScipyResult | None = None
         self.SUGGESTION_TIMEOUT = timeout
-        self.thread_monitor = Future()
-        self.thread_start = Event()
+        self.intermediate = None
+        if self.final is not None:
+            self._default_callback(self.final)
+
+        # there are some config options which can change between runs, this just allows updates to these config values
+        config = self.config
 
         if config.rescale is not None:
             if isinstance(config.rescale, list):
                 self._scale = config.rescale
             else:
-                self._scale *= config.rescale
-
-        def cost(x):  # thread safety needs timeout so there is not infinite hang on programs
-            """Cooperative thread that defers evaluation of cost call by scipy to the run engine."""
-            req = _Request(args=x, future=Future())
-            self._active[self._increment] = req
-            self.thread_start.set()
-            self._increment += 1
-            res = req.future.result(timeout=self.SUGGESTION_TIMEOUT)
-            if res is None:
-                raise ValueError("return value is not present")
-            return res
+                self._scale *= config.rescale  # pyright: ignore[reportOperatorIssue]
 
         kw: dict = {}
         self._thread_pool = None
@@ -71,47 +85,55 @@ class InteractiveOptimizer(Optimizer):
                 kw["max_iter"] = config.max_iter
             else:
                 kw["maxiter"] = config.max_iter
+
         if config.eps is not None:
             kw["eps"] = config.eps
 
-        def default_callback(intermediate_result: OptimizeResult):
-            if self.intermediate and self.intermediate.fun < intermediate_result.fun:
-                return
-            self.intermediate = intermediate_result
-            self.intermediate.nit = self._increment
+        # cost+mini_worker are instance/thread specific. All their bindings should be in local and not keep track of self
+        # therefore they are fully defined as closure and their references go stale when new session is called
+        _queue = self._queue = Queue()
+        _thread_monitor = self._thread_monitor = Future()
+        _thread_start = self._thread_start = Event()
+
+        def cost(x):  # thread safety needs timeout so there is not infinite hang on programs
+            """Cooperative thread that defers evaluation of cost call by scipy to the run engine."""
+            req = _Request(args=x, future=Future())
+            _queue.put(req)
+            _thread_start.set()
+            res = req.future.result(timeout=self.SUGGESTION_TIMEOUT)
+            if res is None:
+                raise ValueError("return value is not present")
+
+            return res
 
         def mini_worker():
             try:
                 if config.threads:
                     with ThreadPoolExecutor(max_workers=config.threads) as pool:
                         kw["workers"] = pool.map
-                        res = self.optimizer.call(cost, default_callback, kws=kw)
+                        res = self.optimizer.call(cost, self._default_callback, kws=kw)
                 else:
-                    res = self.optimizer.call(cost, default_callback, kws=kw)
-                self.thread_monitor.set_result(res)
+                    res = self.optimizer.call(cost, self._default_callback, kws=kw)
 
-            except (KeyboardInterrupt, TimeoutError):
+                _thread_monitor.set_result(res)
+            except (KeyboardInterrupt, TimeoutError) as e:
                 # have to have timeout, so made it that it can be restored to its state on agent auto reboot
-                if self.final:
-                    ...
                 if self.intermediate:
-                    self.final = self.intermediate
+                    _thread_monitor.set_result(self.intermediate)
                 else:
-                    self.final = ScipyResult(list(self.optimizer.x0), np.nan, nit=self._increment)
-                # self.thread_monitor.set_result(self.final)
-                return
+                    _thread_monitor.set_exception(e)
             except Exception as e:
-                self.thread_monitor.set_exception(e)
+                _thread_monitor.set_exception(e)
 
-        self._t = Thread(target=mini_worker, name="optimizer")
+        self._t = Thread(target=mini_worker, name="optimizer", daemon=True)  # daemon so side thread wiped for error on main
         self._t.start()
-        if not self.thread_start.wait(timeout=0.1):
-            try:
-                err = self.thread_monitor.exception(timeout=0.01)
-                if err:
-                    raise err
-            except TimeoutError:
-                ...
+        if not self._thread_start.wait(timeout=self.POLL_TIMEOUT):
+            err = self._thread_monitor.exception()
+            if err:
+                raise err
+            else:
+                raise TimeoutError("thread failed to join in time")
+
         return self
 
     def __enter__(self):
@@ -121,6 +143,13 @@ class InteractiveOptimizer(Optimizer):
     def __exit__(self, exc_type, exc_val, exc_tb):
         """Lifetime threads when using with."""
         self.close()
+
+    def _set_final(self, result: ScipyResult | OptimizeResult):
+        if self.final is None:
+            self.final = result
+
+        if self.final.fun > result.fun:
+            self.final = result
 
     def suggest(self, num_points: int | None = None) -> Sequence[Mapping]:
         """
@@ -141,27 +170,43 @@ class InteractiveOptimizer(Optimizer):
             Each mapping must contain a unique "_id" key to identify each parameterization.
         """
         try:
-            self.final = self.thread_monitor.result(timeout=0.01)
-            if not self.force_resiliance:
-                print(self.final)
+            self._set_final(self._thread_monitor.result(timeout=self.POLL_TIMEOUT))
+            if not self.FORCE_RESILIANCE:
                 raise RuntimeError("The optimizer has suspended or reached convergence")
+
+            if self.final is not None:
+                vector = [x_n * s for s, x_n in zip(self._scale, self.final.x, strict=True)]
+                suggestion = dict(zip(self._params, vector, strict=True))
+                suggestion[ID_KEY] = self.final.nit
+                return [suggestion]
+
+            return []
         except TimeoutError:
             ...
 
-        if self.final is not None:
-            vector = [x_n * s for s, x_n in zip(self._scale, self.final.x, strict=True)]
-            suggestion = dict(zip(self._params, vector, strict=True))
-            suggestion[ID_KEY] = self.final.nit
-            return [suggestion]
+        reqs = []
+        try:
+            for _ in range(num_points if num_points is not None else 1):
+                q_item = self._queue.get(timeout=self.POLL_TIMEOUT)
+                reqs.append((self._increment, q_item))
+                self._active[self._increment] = q_item
+                self._increment += 1
+        except Empty as e:
+            if len(reqs) < 1:
+                if not self.FORCE_RESILIANCE:
+                    raise TimeoutError("Scipy failed to push any suggestions in time") from e
+
+                reqs = list(islice(((k, v) for k, v in self._active.items() if not v.future.done()), num_points))
 
         suggestions = []
-        for id in list(self._active.keys())[: num_points if num_points is not None else 1]:
-            x = self._active[id].args
+        for id, req in reqs:
+            x = req.args
             vector = [x_n * s for s, x_n in zip(self._scale, x, strict=True)]
 
             suggestion = dict(zip(self._params, vector, strict=True))
             suggestion[ID_KEY] = id
             suggestions.append(suggestion)
+
         return suggestions
 
     def ingest(self, points: Sequence[Mapping]) -> None:
@@ -178,10 +223,10 @@ class InteractiveOptimizer(Optimizer):
         for res in points:
             y = res[self._objective.name]
             if res[ID_KEY] not in self._active:
-                if not self.force_resiliance:
+                if not self.FORCE_RESILIANCE:
                     raise ValueError("optimizer did not expect to receive an update")
                 continue
-            self._active.pop(res[ID_KEY]).future.set_result(y)
+            self._active[res[ID_KEY]].future.set_result(y)
 
     def get_best_points(self) -> list[tuple[Any, Mapping, Mapping]]:
         """
@@ -199,15 +244,13 @@ class InteractiveOptimizer(Optimizer):
         --------
         navigate_to_best : Plan stub to move actuators to a best point.
         """
-        result = self.intermediate
-        if self.final is not None:
-            result = self.final
+        result = self.final or self.intermediate
         if (result is None) or (self._objective is None):
             raise ValueError("no optimization epoch has been recorded")
 
         vector = [x_n * s for s, x_n in zip(self._scale, result.x, strict=True)]
         cart = [
-            result.nit - 1,
+            result.nit,
             cast(Mapping, dict(zip(self._params, vector, strict=True))),
             cast(Mapping, {self._objective.name: result.fun}),
         ]
@@ -216,4 +259,8 @@ class InteractiveOptimizer(Optimizer):
     def close(self):
         """Clear out futures to allow cleanup of threads."""
         for ind in list(self._active.keys()):
-            self._active.pop(ind).future.set_exception(KeyboardInterrupt("Execution has been suspended"))
+            item = self._active[ind]
+            if not item.future.done():
+                item.future.set_exception(KeyboardInterrupt("Execution has been suspended"))
+        if self.intermediate is not None:
+            self._set_final(self.intermediate)
