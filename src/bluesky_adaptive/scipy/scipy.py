@@ -56,7 +56,6 @@ class Scipy(_BaseAgent, Generic[TUid]):
         self.optimizer = InteractiveOptimizer(self.inner, timeout=self.timeout)
         self.optimizer.FORCE_RESILIANCE = self.resiliance = kwargs.pop("resiliance", True)
         super().__init__(optimization_uid=optimization_uid, metadata=metadata)
-        self.sessioning = kwargs.pop("sessioning", True)
 
     @classmethod
     def Agent(
@@ -221,10 +220,7 @@ class Scipy(_BaseAgent, Generic[TUid]):
             metadata=self._metadata,
             acquisition_plan_kwargs=acquisition_plan_kwargs,
         )
-        if self.sessioning:
-            with self.optimizer:
-                yield from optimize_plan
-        else:
+        with self.optimizer:
             yield from optimize_plan
 
     def get_best_points(self) -> list[tuple[Any, Mapping, Mapping]]:

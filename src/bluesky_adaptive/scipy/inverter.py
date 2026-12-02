@@ -13,7 +13,7 @@ import numpy as np
 from scipy.optimize import OptimizeResult
 
 from bluesky_adaptive.protocols import ID_KEY, Optimizer
-from bluesky_adaptive.scipy.configs import SCP, Objective, ScipyCFG
+from bluesky_adaptive.scipy.configs import Objective, ScipyCFG
 from bluesky_adaptive.scipy.normalizers import InnerOptimizer, ScipyResult
 
 
