@@ -23,8 +23,7 @@ class _Request:
     future: Future
 
 
-class _OptimizerSuspension(Exception):
-    ...
+class _OptimizerSuspension(Exception): ...
 
 
 class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
@@ -44,7 +43,7 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
 
         if config.rescale is not None:
             if isinstance(config.rescale, list):
-                self._scale = config.rescale   # pyright: ignore[reportOperatorIssue]
+                self._scale = config.rescale  # pyright: ignore[reportOperatorIssue]
             else:
                 self._scale *= config.rescale
 
@@ -70,6 +69,7 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
 
     def _instance(self, queue, thread_monitor, thread_start, kw: dict):
         """Generate instance closures (separation for testing)."""
+
         def cost(x):  # thread safety needs timeout so there is not infinite hang on programs
             """Cooperative thread that defers evaluation of cost call by scipy to the run engine."""
             req = _Request(args=x, future=Future())
@@ -104,6 +104,7 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
                     thread_monitor.set_exception(forward)
             except Exception as e:
                 thread_monitor.set_exception(e)
+
         return cost, map, mini_worker
 
     def session(self, timeout: int | None = None):
