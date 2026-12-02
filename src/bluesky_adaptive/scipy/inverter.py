@@ -12,7 +12,7 @@ from typing import Any, cast
 import numpy as np
 from scipy.optimize import OptimizeResult
 
-from bluesky_adaptive.protocols import ID_KEY, Optimizer
+from bluesky_adaptive.protocols import ID_KEY, Optimizer, SupportsStoppingCriteria
 from bluesky_adaptive.scipy.configs import Objective, ScipyCFG
 from bluesky_adaptive.scipy.normalizers import InnerOptimizer, ScipyResult
 
@@ -23,7 +23,11 @@ class _Request:
     future: Future
 
 
-class InteractiveOptimizer(Optimizer):
+class _OptimizerSuspension(Exception):
+    ...
+
+
+class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
     """An optimizer object to supply an interactive interface for the scipy optimizers, with some caveats."""
 
     def __init__(self, optimizer: InnerOptimizer, config: ScipyCFG | None = None, timeout: int | None = 200):
@@ -47,7 +51,7 @@ class InteractiveOptimizer(Optimizer):
         self._queue: Queue[_Request]
         self._thread_monitor: Future
         self._thread_start: Event
-        self.intermediate: OptimizeResult | ScipyResult | None = None  # only a source of truth at term
+        self.intermediate: OptimizeResult | ScipyResult | None = None  # only a source of truth at terminal
         self.final: OptimizeResult | ScipyResult | None = None
         self.session(timeout=timeout)
 
@@ -95,7 +99,9 @@ class InteractiveOptimizer(Optimizer):
                 if self.intermediate:
                     thread_monitor.set_result(self.intermediate)
                 else:
-                    thread_monitor.set_exception(e)
+                    forward = _OptimizerSuspension("optimizer has suspended before an optimum could be predicted")
+                    forward.__cause__ = e
+                    thread_monitor.set_exception(forward)
             except Exception as e:
                 thread_monitor.set_exception(e)
         return cost, map, mini_worker
@@ -178,20 +184,13 @@ class InteractiveOptimizer(Optimizer):
             A sequence of mappings, each containing a parameterization of a point to evaluate next.
             Each mapping must contain a unique "_id" key to identify each parameterization.
         """
-        try:
-            self._set_final(self._thread_monitor.result(timeout=self.POLL_TIMEOUT))
+        if self.should_stop()[0] and self.final is not None:
             if not self.FORCE_RESILIANCE:
                 raise RuntimeError("The optimizer has suspended or reached convergence")
-
-            if self.final is not None:
-                vector = [x_n * s for s, x_n in zip(self._scale, self.final.x, strict=True)]
-                suggestion = dict(zip(self._params, vector, strict=True))
-                suggestion[ID_KEY] = self.final.nit
-                return [suggestion]
-
-            return []
-        except TimeoutError:
-            ...
+            vector = [x_n * s for s, x_n in zip(self._scale, self.final.x, strict=True)]
+            suggestion = dict(zip(self._params, vector, strict=True))
+            suggestion[ID_KEY] = self.final.nit
+            return [suggestion]
 
         reqs = []
         try:
@@ -205,6 +204,7 @@ class InteractiveOptimizer(Optimizer):
                 if not self.FORCE_RESILIANCE:
                     raise TimeoutError("Scipy failed to push any suggestions in time") from e
 
+                # check to see if there are any open requests, recycle
                 reqs = list(islice(((k, v) for k, v in self._active.items() if not v.future.done()), num_points))
 
         suggestions = []
@@ -237,6 +237,21 @@ class InteractiveOptimizer(Optimizer):
                     raise ValueError("optimizer did not expect to receive an update")
                 continue
             self._active[res[ID_KEY]].future.set_result(y)
+
+    def should_stop(self) -> tuple[bool, str | None]:
+        """
+        Evaluate whether optimization should terminate early.
+
+        Returns
+        -------
+        tuple[bool, str | None]
+            (stop_now, reason). If stop_now is True, optimization should stop. If reason is provided, it will be logged.
+        """
+        try:
+            self._set_final(self._thread_monitor.result(timeout=self.POLL_TIMEOUT))
+            return (True, "Optimizer has converged")
+        except TimeoutError:
+            return (False, "The grind continues")
 
     def get_best_points(self) -> list[tuple[Any, Mapping, Mapping]]:
         """
