@@ -8,6 +8,7 @@ from itertools import islice
 from queue import Empty, Queue
 from threading import Event, Thread
 from typing import Any, cast
+from warnings import warn
 
 import numpy as np
 from scipy.optimize import OptimizeResult
@@ -36,7 +37,6 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
         self.POLL_TIMEOUT = 0.1  # also hidden for now
         self._params: list[str] = [dof.parameter_name for dof in config.dofs]
         self._objective: Objective = config.objective
-        self._bounds: list[tuple[float, float]]
         self._scale: np.ndarray | list[float] = np.ones(len(config.dofs))
         self._active: dict[int, _Request] = OrderedDict()
         self._increment: int = 0
@@ -47,6 +47,8 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
             else:
                 self._scale *= config.rescale
 
+        self._bounds: list[tuple[float, float]]
+        self._stepsize: np.ndarray | list[float]
         self._queue: Queue[_Request]
         self._thread_monitor: Future
         self._thread_start: Event
@@ -123,16 +125,20 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
         config = self.config
         kw: dict = {}
 
-        self._bounds = []
+        bounds = []
         for ind, dof in enumerate(config.dofs):
-            self._bounds.append(tuple(np.array(dof.bounds) / self._scale[ind]))
-        kw["bounds"] = self._bounds
+            bounds.append(tuple(np.array(dof.bounds) / self._scale[ind]))
+        kw["bounds"] = self._bounds = bounds
 
         if config.max_iter is not None:
             kw["maxiter"] = config.max_iter
 
         if config.eps is not None:
             kw["eps"] = config.eps
+
+        self._stepsize = np.array([dof.step_size or 1e-8 for dof in config.dofs])
+        if any(self._stepsize < np.array(self._scale) * (config.eps or 1e-8)):
+            warn("axis step looks larger than expected gradient epsilon", stacklevel=3)
 
         # cost+mini_worker are instance/thread specific. All their bindings should be in local and not keep track of self
         # therefore they are fully defined as closures and their references go stale when new session is called
@@ -211,10 +217,13 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
         suggestions = []
         for id, req in reqs:
             x = np.array(req.args)
-            bounds = np.array(self._bounds).T
-            vector = np.clip(x, bounds[0], bounds[1]) * self._scale
 
-            suggestion = dict(zip(self._params, vector, strict=True))
+            # this could be lifted out into a normalization function at some point
+            bounds = np.array(self._bounds).T
+            x = np.clip(x, bounds[0], bounds[1]) * self._scale
+            x = np.round(x / self._stepsize) * self._stepsize
+
+            suggestion = dict(zip(self._params, x, strict=True))
             suggestion[ID_KEY] = id
             suggestions.append(suggestion)
 

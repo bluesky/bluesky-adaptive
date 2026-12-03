@@ -145,6 +145,6 @@ class ScipyCFG:
     # outcome_constraints: Sequence[OutcomeConstraint] | None = None
     optimizer: SCP = SCP.Default
     initial: Sequence[float] | None = None
-    rescale: Sequence[float] | float | None = None  # this is contravariate scale (ie you are scaling the tape measure)
+    rescale: Sequence[float] | float | None = None  # this is covariate scale (ie higher scale means smaller relative domain)
     max_iter: int | None = 100
     eps: float | None = None
