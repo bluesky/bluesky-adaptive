@@ -25,8 +25,9 @@ class RangeDOF:
     parameter_type : Literal["float", "int"]
         The data type of the DOF. Use "float" for continuous values or "int" for integer values.
     step_size : float | None, optional
-        The step size of the DOF. If provided, the optimizer will only suggest values
-        at multiples of this step size.
+        Minimum spacing (precision) along the axis. Since ``step_size`` does not define a
+        grid origin, suggested points are quantized onto a ``step_size`` grid centered within
+        ``bounds``; snap to specific hardware positions in the acquisition plan if needed.
     scaling : Literal["linear", "log"] | None, optional
         The scaling of the DOF. Use "log" for parameters that span orders of magnitude.
 

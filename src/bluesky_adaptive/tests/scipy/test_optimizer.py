@@ -154,8 +154,8 @@ def test_get_best_points_scaling(optimizer_prep):
         status=0,
     )
 
-    best = optimizer_prep.get_best_points()
-    assert isinstance(best, list)
+    best = optimizer_prep.get_best_points()[0]
+    assert isinstance(best, tuple)
     assert len(best) == 3  # (trial_idx, params_dict, metrics_dict)
     assert best[0] == 15
     assert "test_movable1" in best[1]
@@ -324,7 +324,7 @@ def test_get_best_points_intermediate_only(optimizer_prep):
         status=0,
     )
 
-    best = optimizer_prep.get_best_points()
+    best = optimizer_prep.get_best_points()[0]
     assert len(best) == 3
     assert best[0] == 5
     optimizer_prep.close()
@@ -347,7 +347,7 @@ def test_get_best_points_final_preferred(optimizer_prep):
         status=0,
     )
 
-    best = optimizer_prep.get_best_points()
+    best = optimizer_prep.get_best_points()[0]
     # best[2] is a dict with objective as key; get the first (only) value
     objective_value = list(best[2].values())[0]
     assert objective_value == 0.9  # Uses final result

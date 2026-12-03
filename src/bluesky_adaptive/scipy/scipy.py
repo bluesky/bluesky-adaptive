@@ -211,7 +211,8 @@ class Scipy(_BaseAgent, Generic[TUid]):
         ``acquisition_plan_kwargs`` are passed to the acquisition plan on every acquisition of this call.
         """
         if self.optimizer.final is not None:  # this is semi legacy in control flow, used now for progressive refining
-            self.config.initial = self.optimizer.final.x
+            self.config.initial = list(self.optimizer.get_best_points()[0][1].values())
+
         optimize_plan = optimize(
             self.to_optimization_problem(),
             iterations=iterations,
@@ -220,7 +221,7 @@ class Scipy(_BaseAgent, Generic[TUid]):
             metadata=self._metadata,
             acquisition_plan_kwargs=acquisition_plan_kwargs,
         )
-        with self.optimizer.session():
+        with self.optimizer.session(timeout=self.timeout):
             yield from optimize_plan
 
     def get_best_points(self) -> list[tuple[Any, Mapping, Mapping]]:

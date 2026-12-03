@@ -1,5 +1,6 @@
 from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
 
 from bluesky_adaptive.ax import Objective, RangeDOF
@@ -418,7 +419,7 @@ def test_optimize_with_prev_final(secoundary_agent_prep):
     )
 
     list(secoundary_agent_prep.optimize(0))
-    assert secoundary_agent_prep.config.initial == [7.0]
+    assert np.isclose(secoundary_agent_prep.config.initial, [7.0])
     secoundary_agent_prep.optimizer.close()
 
 

@@ -101,8 +101,11 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
                 queue.put(req)
                 reqs.append(future)
                 thread_start.set()
-            wait(reqs, timeout=self.SUGGESTION_TIMEOUT, return_when=FIRST_EXCEPTION)
-            return [future.result() for future in reqs if future.done()]
+            _, undone = wait(reqs, timeout=self.SUGGESTION_TIMEOUT, return_when=FIRST_EXCEPTION)
+            data = [future.result() for future in reqs if future.done()]
+            if any(undone):
+                raise TimeoutError("Optimizer thread has reached max timeout, and will close")
+            return data
 
         def mini_worker():
             try:
@@ -129,6 +132,9 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
         derived so that mutiple initializations and lifetimes can be used for optimization.
         Such as the standard ScipyOptimizer(...) call or a following "with"
         """
+        if (prev := getattr(self, "_thread_monitor", None)) and not prev.done():
+            self.close()
+
         self.SUGGESTION_TIMEOUT = timeout
         self.intermediate = None
         if self.final is not None:
@@ -181,7 +187,7 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
 
     def suggest(self, num_points: int | None = None) -> Sequence[Mapping]:
         """
-        Provide a set of points in the input space, to be evaulated next.
+        Provide a set of points in the input space, to be evaluated next.
 
         The "_id" key is optional and can be used to identify suggested trials for later evaluation
         and ingestion.
@@ -196,6 +202,13 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
         Sequence[Mapping]
             A sequence of mappings, each containing a parameterization of a point to evaluate next.
             Each mapping must contain a unique "_id" key to identify each parameterization.
+
+        Notes
+        -----
+        DOF ``step_size`` specifies axis resolution (minimum spacing) rather than a pinned
+        grid origin, so suggestions are quantized onto a ``step_size`` grid centered within
+        ``bounds``. Snapping to specific hardware-aligned positions should be handled in the
+        acquisition plan.
         """
         if self.should_stop()[0] and self.final is not None:
             if not self.FORCE_RESILIANCE:
@@ -285,9 +298,11 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
 
         vector = self._map_coords(result.x)
         cart = [
-            result.nit,
-            cast(Mapping, dict(zip(self._params, vector, strict=True))),
-            cast(Mapping, {self._objective.name: result.fun * (1 if self._objective.minimize else -1)}),
+            (
+                result.nit,
+                cast(Mapping, dict(zip(self._params, vector, strict=True))),
+                cast(Mapping, {self._objective.name: result.fun * (1 if self._objective.minimize else -1)}),
+            )
         ]
         return cart
 
@@ -308,6 +323,7 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
             self._set_final(self.intermediate)
 
     def _map_coords(self, x: list[float] | np.ndarray, backwards=False):
+        """Map solver coordinates to physical coordinates quantized on a centered ``step_size`` grid."""
         x = np.array(x)
         if backwards:
             warn("this is a debugging measure as stepping introduces aliasing to the real value", stacklevel=2)
