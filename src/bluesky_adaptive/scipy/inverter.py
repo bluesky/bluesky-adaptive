@@ -56,9 +56,13 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
         self.final: OptimizeResult | ScipyResult | None = None
         self.session(timeout=timeout)
 
+    def _index_result(self, result: OptimizeResult | ScipyResult):
+        """Find proper index of result from active dict."""
+        return next((k for k, v in self._active.items() if np.allclose(result.x, v.args, rtol=0)), -1)
+
     def _default_callback(self, intermediate_result: OptimizeResult | ScipyResult):
         """
-        Set record of optimal point.
+        Set record of optimal point to intermediate.
 
         Generic callback used by InteractiveOptimizer for bookkeeping. Overriding/wrapping its behavior can be done through
         the optimizer normalizer. This instance callback pierces self so intermediate is racy, and only truthful in terminal
@@ -67,7 +71,15 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
             return
 
         self.intermediate = intermediate_result
-        self.intermediate.nit = self._increment  # type: ignore
+        self.intermediate.nit = self._index_result(intermediate_result)  # type: ignore
+
+    def _set_final(self, result: ScipyResult | OptimizeResult):
+        if self.final and self.final.fun < result.fun:
+            return
+
+        self.final = result
+        if (ind := self._index_result(result)) != -1:
+            self.final.nit = ind
 
     def _instance(self, queue, thread_monitor, thread_start, kw: dict):
         """Generate instance closures (separation for testing)."""
@@ -165,13 +177,6 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
     def __exit__(self, exc_type, exc_val, exc_tb):
         """Lifetime threads when using with."""
         self.close()
-
-    def _set_final(self, result: ScipyResult | OptimizeResult):
-        if self.final is None:
-            self.final = result
-
-        if self.final.fun > result.fun:
-            self.final = result
 
     def suggest(self, num_points: int | None = None) -> Sequence[Mapping]:
         """
