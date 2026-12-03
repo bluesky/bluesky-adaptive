@@ -333,15 +333,16 @@ def test_get_best_points_intermediate_only(optimizer_prep):
 def test_get_best_points_final_preferred(optimizer_prep):
     """Test get_best_points() prefers final over intermediate."""
     # Set both intermediate and final
+    # sign change makes the fun negative
     optimizer_prep.intermediate = ScipyResult(
         x=[5.0, -5.0],
-        fun=0.7,
+        fun=-0.7,
         nit=5,
         status=0,
     )
     optimizer_prep.final = ScipyResult(
         x=[7.0, -5.0],
-        fun=0.9,
+        fun=-0.9,
         nit=10,
         status=0,
     )
