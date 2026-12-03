@@ -246,7 +246,7 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
                 if not self.FORCE_RESILIANCE:
                     raise ValueError("optimizer did not expect to receive an update")
                 continue
-            self._active[res[ID_KEY]].future.set_result(y)
+            self._active[res[ID_KEY]].future.set_result(y * (1 if self._objective.minimize else -1))
 
     def should_stop(self) -> tuple[bool, str | None]:
         """
