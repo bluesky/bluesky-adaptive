@@ -124,7 +124,7 @@ class Minimize(InnerOptimizer):
             x0=x0,
             method=self.config.optimizer if self.config.optimizer != SCP.Default else None,
             bounds=bounds,
-            callback=lambda x: self._callback(callback, x),
+            callback=lambda intermediate_result: self._callback(callback, intermediate_result),
             options=kws,
             **self.base_args if self.base_args else {},
         )

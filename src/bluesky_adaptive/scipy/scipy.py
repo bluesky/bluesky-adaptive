@@ -220,7 +220,7 @@ class Scipy(_BaseAgent, Generic[TUid]):
             metadata=self._metadata,
             acquisition_plan_kwargs=acquisition_plan_kwargs,
         )
-        with self.optimizer:
+        with self.optimizer.session():
             yield from optimize_plan
 
     def get_best_points(self) -> list[tuple[Any, Mapping, Mapping]]:

@@ -38,6 +38,7 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
         self._params: list[str] = [dof.parameter_name for dof in config.dofs]
         self._objective: Objective = config.objective
         self._scale: np.ndarray | list[float] = np.ones(len(config.dofs))
+        self._stepsize = np.array([dof.step_size or 1e-8 for dof in config.dofs])
         self._active: dict[int, _Request] = OrderedDict()
         self._increment: int = 0
 
@@ -58,7 +59,7 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
 
     def _index_result(self, result: OptimizeResult | ScipyResult):
         """Find proper index of result from active dict."""
-        return next((k for k, v in self._active.items() if np.allclose(result.x, v.args, rtol=0)), -1)
+        return next((k for k, v in self._active.items() if np.array_equal(result.x, v.args)), -1)
 
     def _default_callback(self, intermediate_result: OptimizeResult | ScipyResult):
         """
@@ -101,7 +102,7 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
                 reqs.append(future)
                 thread_start.set()
             wait(reqs, timeout=self.SUGGESTION_TIMEOUT, return_when=FIRST_EXCEPTION)
-            return [future.result for future in reqs if future.done()]
+            return [future.result() for future in reqs if future.done()]
 
         def mini_worker():
             try:
@@ -148,9 +149,9 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
         if config.eps is not None:
             kw["eps"] = config.eps
 
-        self._stepsize = np.array([dof.step_size or 1e-8 for dof in config.dofs])
-        if any(self._stepsize < np.array(self._scale) * (config.eps or 1e-8)):
-            warn("axis step looks larger than expected gradient epsilon", stacklevel=3)
+        p_eps = np.array(self._scale) * (config.eps or 1e-8)
+        if any(self._stepsize > p_eps):
+            warn(f"predicted axis step {self._stepsize} looks larger than expected gradient epsilon {p_eps}", stacklevel=3)
 
         # cost+mini_worker are instance/thread specific. All their bindings should be in local and not keep track of self
         # therefore they are fully defined as closures and their references go stale when new session is called
@@ -162,7 +163,7 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
         self._t = Thread(target=mini_worker, name="optimizer", daemon=True)  # daemon so side thread wiped for error on main
         self._t.start()
         if not self._thread_start.wait(timeout=self.POLL_TIMEOUT):
-            err = self._thread_monitor.exception()
+            err = self._thread_monitor.exception(timeout=self.POLL_TIMEOUT)
             if err:
                 raise err
             else:
@@ -221,13 +222,7 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
 
         suggestions = []
         for id, req in reqs:
-            x = np.array(req.args)
-
-            # this could be lifted out into a normalization function at some point
-            bounds = np.array(self._bounds).T
-            x = np.clip(x, bounds[0], bounds[1]) * self._scale
-            x = np.round(x / self._stepsize) * self._stepsize
-
+            x = self._map_coords(np.array(req.args))
             suggestion = dict(zip(self._params, x, strict=True))
             suggestion[ID_KEY] = id
             suggestions.append(suggestion)
@@ -247,11 +242,11 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
         """
         for res in points:
             y = res[self._objective.name]
-            if res[ID_KEY] not in self._active:
-                if not self.FORCE_RESILIANCE:
-                    raise ValueError("optimizer did not expect to receive an update")
-                continue
-            self._active[res[ID_KEY]].future.set_result(y * (1 if self._objective.minimize else -1))
+            req = self._active.get(res[ID_KEY], None)
+            if req and not (future := req.future).done():
+                future.set_result(y * (1 if self._objective.minimize else -1))
+            elif not self.FORCE_RESILIANCE:
+                raise ValueError("optimizer did not expect to receive an update")
 
     def should_stop(self) -> tuple[bool, str | None]:
         """
@@ -288,11 +283,11 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
         if (result is None) or (self._objective is None):
             raise ValueError("no optimization epoch has been recorded")
 
-        vector = [x_n * s for s, x_n in zip(self._scale, result.x, strict=True)]
+        vector = self._map_coords(result.x)
         cart = [
             result.nit,
             cast(Mapping, dict(zip(self._params, vector, strict=True))),
-            cast(Mapping, {self._objective.name: result.fun}),
+            cast(Mapping, {self._objective.name: result.fun * (1 if self._objective.minimize else -1)}),
         ]
         return cart
 
@@ -302,5 +297,24 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
             item = self._active[ind]
             if not item.future.done():
                 item.future.set_exception(KeyboardInterrupt("Execution has been suspended"))
+
+        try:
+            while req := self._queue.get_nowait():
+                req.future.set_exception(KeyboardInterrupt("Execution has been suspended"))
+        except Empty:
+            ...
+
         if self.intermediate is not None:
             self._set_final(self.intermediate)
+
+    def _map_coords(self, x: list[float] | np.ndarray, backwards=False):
+        x = np.array(x)
+        if backwards:
+            warn("this is a debugging measure as stepping introduces aliasing to the real value", stacklevel=2)
+            return x / self._scale
+
+        lower, upper = (np.array(self._bounds) * self._scale).T
+        step = self._stepsize
+        shift = 0.5 * ((upper - lower) % step)
+        x = np.clip(x * self._scale, lower, upper)
+        return step * ((x - lower + 1e-8) // step) + lower + shift

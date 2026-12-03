@@ -366,16 +366,19 @@ def test_scipy_large_rescale_factors(mock_evaluation_function, mock_acquisition_
     config = ScipyCFG(
         dofs=[dof1, dof2],
         objective=objective,
-        rescale=[0.001, 1000.0],  # Extreme scaling
+        rescale=[0.001, 1000.0],  # Extreme scaling with one below expected axis stepping
     )
+    with pytest.warns(UserWarning) as warned:
+        agent = Scipy(
+            sensors=[readable],
+            config=config,
+            evaluation_function=mock_evaluation_function,
+            acquisition_plan=mock_acquisition_plan,
+            timeout=5,
+        )
 
-    agent = Scipy(
-        sensors=[readable],
-        config=config,
-        evaluation_function=mock_evaluation_function,
-        acquisition_plan=mock_acquisition_plan,
-        timeout=5,
-    )
+    assert len(warned) > 0
+    assert "predicted axis step" in str(warned[0].message)
 
     suggestions = agent.suggest(1)
     assert len(suggestions) == 1
