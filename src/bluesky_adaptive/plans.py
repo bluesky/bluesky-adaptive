@@ -151,9 +151,9 @@ def _acquire_and_evaluate(
         uid = yield from acquisition_plan(
             suggestions, optimization_problem.actuators, optimization_problem.sensors, **acquisition_plan_kwargs
         )
-        if acquisition_plan is default_acquire:
-            # Resuming evaluation must not replay messages from the closed scan.
-            yield Msg("checkpoint")
+        # A checkpoint here keeps the closed acquisition out of the replay window of the evaluation,
+        # whichever plan ran it; resuming evaluation then cannot replay its messages.
+        yield Msg("checkpoint")
         outcomes = yield from call_in_thread(optimization_problem.evaluation_function, uid, suggestions)
         _validate_outcomes(outcomes, suggestions)
     except Exception:
@@ -211,9 +211,10 @@ def optimize(
 
     Notes
     -----
-    With the default acquisition plan, a deferred pause requested during acquisition takes
-    effect after the scan closes, before evaluation. A deferred pause requested during evaluation
-    takes effect at the end of the iteration.
+    A checkpoint is emitted between acquisition and evaluation, for the built-in plan and for
+    custom ones alike. A deferred pause requested during acquisition therefore takes effect
+    after the acquisition run closes, before evaluation, and a deferred pause requested during
+    evaluation takes effect at the end of the iteration.
     """
     optimizer = optimization_problem.optimizer
     if iterations is None and not isinstance(optimizer, SupportsStoppingCriteria):
@@ -504,9 +505,9 @@ def acquire_baseline(
     # The baseline becomes a trial only when it is ingested, so no failures are registered.
     try:
         uid = yield from acquisition_plan(points, actuators, optimization_problem.sensors, **(acquisition_plan_kwargs or {}))
-        if acquisition_plan is default_acquire:
-            # Resuming evaluation must not replay messages from the closed scan.
-            yield Msg("checkpoint")
+        # A checkpoint here keeps the closed acquisition out of the replay window of the evaluation,
+        # whichever plan ran it; resuming evaluation then cannot replay its messages.
+        yield Msg("checkpoint")
         outcomes = yield from call_in_thread(optimization_problem.evaluation_function, uid, points)
         _validate_outcomes(outcomes, points)
         yield from call_in_thread(optimizer.ingest, [{**outcomes[0], **parameterization_copy}])

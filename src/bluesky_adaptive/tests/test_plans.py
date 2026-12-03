@@ -168,7 +168,8 @@ def RE():
 
 @pytest.mark.parametrize("plan_name", ["optimize", "sample_suggestions", "acquire_baseline"])
 @pytest.mark.parametrize("suspend", [False, True], ids=["immediate_pause", "suspension"])
-def test_resume_during_evaluation_does_not_replay_closed_acquisition(RE, plan_name, suspend):
+@pytest.mark.parametrize("custom_acquisition", [False, True], ids=["builtin_acquisition", "custom_acquisition"])
+def test_resume_during_evaluation_does_not_replay_closed_acquisition(RE, plan_name, suspend, custom_acquisition):
     release = Event()
     buffer = RunEventBuffer()
     evaluate_data = per_suggestion(lambda data: {"objective": 2 * data["x"]}, buffer.pop)
@@ -184,11 +185,20 @@ def test_resume_during_evaluation_does_not_replay_closed_acquisition(RE, plan_na
         assert release.wait(5), "evaluation was not released"
         return evaluate_data(uid, suggestions)
 
+    def custom_acquire(*args, **kwargs):
+        return (yield from default_acquire(*args, **kwargs))
+
     optimizer = MagicMock(spec=Optimizer)
     suggestions = [{"x": 1.0, "_id": "first"}, {"x": 3.0, "_id": "second"}]
     optimizer.suggest.return_value = suggestions
     evaluation_function = MagicMock(side_effect=evaluate)
-    problem = OptimizationProblem(optimizer, [MovableSignal("x")], [], evaluation_function)
+    problem = OptimizationProblem(
+        optimizer,
+        [MovableSignal("x")],
+        [],
+        evaluation_function,
+        acquisition_plan=custom_acquire if custom_acquisition else None,
+    )
 
     callback, documents = _collect_documents()
     RE.subscribe(buffer)
