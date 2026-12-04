@@ -97,14 +97,6 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
 
         return self
 
-    def __enter__(self):
-        """Magic convenience to use "with" to better control thread lifetime."""
-        return self
-
-    def __exit__(self, exc_type, exc_val, exc_tb):
-        """Lifetime threads when using with."""
-        self.close()
-
     def suggest(self, num_points: int | None = None) -> Sequence[Mapping]:
         """
         Provide a set of points in the input space, to be evaluated next.
@@ -222,6 +214,14 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
             self.final = self._best(self.final, self.intermediate)
 
         self._t.join(timeout=self.POLL_TIMEOUT)  # used just to buffer so immediate successive opts don't race as much
+
+    def __enter__(self):
+        """Magic convenience to use "with" to better control thread lifetime."""
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        """Lifetime threads when using with."""
+        self.close()
 
     def _index_result(self, result: OptimizeResult | ScipyResult):
         """Find proper index of result from active dict."""
