@@ -437,6 +437,60 @@ def test_runner_error_in_evaluation_function_sets_future_exception(mock_optimiza
     assert future.exception(timeout=5) is error
 
 
+@pytest.mark.parametrize("failure_site", ["first-run-submission", "manual-submission", "manual-start-callback"])
+def test_unsubmitted_first_batch_is_marked_failed(failure_site):
+    """Fail registered trials before the startup error escapes the runner."""
+
+    class FaultAwareOptimizer(Optimizer, CanRegisterSuggestions, TrialFaultAware): ...
+
+    suggestion = {"_id": 1, "motor1": 0.5}
+    optimizer = MagicMock(spec=FaultAwareOptimizer)
+    optimizer.suggest.return_value = [suggestion]
+    optimizer.register_suggestions.return_value = [suggestion]
+    client = MagicMock(spec=QueueserverClient)
+    problem = QueueserverOptimizationProblem(
+        optimizer=optimizer,
+        actuators=["motor1"],
+        sensors=["det"],
+        evaluation_function=MagicMock(),
+    )
+    original = RuntimeError("first acquisition did not start")
+
+    def on_document(name, _doc):
+        if name == "start":
+            raise original
+
+    if failure_site == "manual-start-callback":
+        callbacks = [on_document]
+    else:
+        callbacks = []
+        client.submit_plan.side_effect = original
+
+    runner = QueueserverOptimizationRunner(problem, client, callbacks=callbacks)
+    with pytest.raises(RuntimeError) as exc:
+        if failure_site == "first-run-submission":
+            runner.run(iterations=2)
+        else:
+            runner.submit_suggestions([{"motor1": 0.5}])
+
+    assert exc.value is original
+    optimizer.register_failures.assert_called_once_with([suggestion])
+    optimizer.ingest.assert_not_called()
+    if failure_site == "manual-start-callback":
+        client.submit_plan.assert_not_called()
+    else:
+        client.submit_plan.assert_called_once()
+
+    # A second start that fails before generating trials must not fail the first batch again.
+    optimizer.register_failures.reset_mock()
+    early_error = RuntimeError("environment not ready")
+    client.check_environment.side_effect = early_error
+    with pytest.raises(RuntimeError) as retry:
+        runner.run(iterations=1)
+    assert retry.value is early_error
+    optimizer.register_failures.assert_not_called()
+
+
 def test_runner_error_calls_register_failures_when_optimizer_supports_it():
     """register_failures is called on TrialFaultAware optimizers when an error occurs."""
 
