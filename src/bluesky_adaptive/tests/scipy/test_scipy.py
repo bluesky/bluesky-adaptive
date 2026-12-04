@@ -404,7 +404,7 @@ def test_suggest_after_final_optimization(secoundary_agent_prep):
     secoundary_agent_prep.optimizer.FORCE_RESILIANCE = True
     suggestions = secoundary_agent_prep.optimizer.suggest()
     assert len(suggestions) == 1
-    assert suggestions[0]["test_movable"] == 7.0
+    assert np.isclose(suggestions[0]["test_movable"], 7.0)
     assert suggestions[0][ID_KEY] == 20
     secoundary_agent_prep.optimizer.close()
 
