@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import FIRST_EXCEPTION, Future, wait
+from contextlib import suppress
 from dataclasses import dataclass
 from itertools import islice
 from queue import Empty, Queue
@@ -33,7 +34,7 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
         self.config = config = config if config else optimizer.config
         self.optimizer = optimizer
         self.FORCE_RESILIANCE = False  # kinda hidden for now
-        self.POLL_TIMEOUT = 0.1  # also hidden for now
+        self.POLL_TIMEOUT = 0.05  # also hidden for now
         self._params: list[str] = [dof.parameter_name for dof in config.dofs]
         self._objective: Objective = config.objective
         self._sign = 1 if config.objective.minimize else -1
@@ -209,19 +210,18 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
 
     def close(self):
         """Clear out futures to allow cleanup of threads."""
-        for ind in list(self._active.keys()):
-            item = self._active[ind]
-            if not item.future.done():
-                item.future.set_exception(KeyboardInterrupt("Execution has been suspended"))
+        pending = [req for req in self._active.values() if not req.future.done()]
+        with suppress(Empty):
+            while (x := self._queue.get_nowait()) is None:
+                pending.append(x)
 
-        try:
-            while req := self._queue.get_nowait():
-                req.future.set_exception(KeyboardInterrupt("Execution has been suspended"))
-        except Empty:
-            ...
+        for req in pending:
+            req.future.set_exception(KeyboardInterrupt("Execution has been suspended"))
 
         if self.intermediate is not None:
             self.final = self._best(self.final, self.intermediate)
+
+        self._t.join(timeout=self.POLL_TIMEOUT)  # used just to buffer so immediate successive opts don't race as much
 
     def _index_result(self, result: OptimizeResult | ScipyResult):
         """Find proper index of result from active dict."""
