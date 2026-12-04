@@ -28,13 +28,26 @@ class _OptimizerSuspension(Exception): ...
 
 
 class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
-    """An optimizer object to supply an interactive interface for the scipy optimizers, with some caveats."""
+    """An system to supply an inverting interactive interface for optimizers, with some caveats for push off threading."""
 
     def __init__(self, optimizer: InnerOptimizer, config: ScipyCFG | None = None, timeout: int | None = 200):
+        """Initialize by accepting an optimizer and config to invert its runtime.
+
+        Configures just like the base optimizer with a protocoled config object.
+
+        Parameters
+        ----------
+        optimizer: InnerOptimizer
+            normalized optimizer which accepts a cost function and a callback
+        config: ScipyCFG | None, optional
+            is skippable when config is present in optimizer
+        timeout: int | None, optional
+            used primarily when optimizer is not sessioned. For thread safety, requests are by default timed out at 200s.
+        """
         self.config = config = config if config else optimizer.config
         self.optimizer = optimizer
-        self.FORCE_RESILIANCE = False  # kinda hidden for now
-        self.POLL_TIMEOUT = 0.05  # also hidden for now
+        self.FORCE_RESILIANCE = False
+        self.POLL_TIMEOUT = 0.05
         self._params: list[str] = [dof.parameter_name for dof in config.dofs]
         self._objective: Objective = config.objective
         self._sign = 1 if config.objective.minimize else -1
@@ -58,7 +71,17 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
         Through path for initialization and stateful reinitialization of optimization.
 
         derived so that mutiple initializations and lifetimes can be used for optimization.
-        Such as the standard ScipyOptimizer(...) call or a following "with"
+        Such as the standard InteractiveOptimizer(...) call or a following "with"
+
+        sample code:
+        with InteractiveOptimizer(Minimize).session() as opt:
+            opt.suggest()
+            ...
+
+        Parameters
+        ----------
+        timeout
+            request lifetime per open point. Timing out will shutdown the current run and best effort report optimal.
         """
         if (prev := getattr(self, "_thread_monitor", None)) and not prev.done():
             self.close()
@@ -66,7 +89,6 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
         self.SUGGESTION_TIMEOUT = timeout
         self.intermediate = self.final
 
-        # there are some config options which can change between runs, this just allows updates to these config values
         config = self.config
         self._bounds = [tuple(np.divide(dof.bounds, s)) for dof, s in zip(config.dofs, self._scale, strict=True)]
         kw = {"bounds": self._bounds} | {
@@ -83,14 +105,13 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
         if any(self._stepsize > p_eps):
             warn(f"predicted axis step {self._stepsize} looks larger than expected gradient epsilon {p_eps}", stacklevel=3)
 
-        # cost+mini_worker are instance/thread specific. All their bindings should be in local and not keep track of self
-        # therefore they are fully defined as closures and their references go stale when new session is called
+        # Bind queue, monitor, and event per session so retired worker threads cannot push to a new session's queue.
         _queue = self._queue = Queue()
         _thread_monitor = self._thread_monitor = Future()
         _thread_start = self._thread_start = Event()
         _, _, mini_worker = self._instance(_queue, _thread_monitor, _thread_start, kw=kw)
 
-        self._t = Thread(target=mini_worker, name="optimizer", daemon=True)  # daemon so side thread wiped for error on main
+        self._t = Thread(target=mini_worker, name="optimizer", daemon=True)
         self._t.start()
         if not self._thread_start.wait(timeout=self.POLL_TIMEOUT):
             raise self._thread_monitor.exception(timeout=self.POLL_TIMEOUT) or TimeoutError("thread failed to join in time")
@@ -100,9 +121,6 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
     def suggest(self, num_points: int | None = None) -> Sequence[Mapping]:
         """
         Provide a set of points in the input space, to be evaluated next.
-
-        The "_id" key is optional and can be used to identify suggested trials for later evaluation
-        and ingestion.
 
         Parameters
         ----------
@@ -146,9 +164,7 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
 
     def ingest(self, points: Sequence[Mapping]) -> None:
         """
-        Ingest a set of points into the experiment. Either from previously suggested points or from an external source.
-
-        The "_id" key is optional.
+        Ingest a set of outcomes from previously suggested points.
 
         Parameters
         ----------
@@ -188,7 +204,7 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
             Each element in the list is a tuple of:
               - trial index (int)
               - parameter values (dict)
-              - metric values (dict, where values may be (value, sem) tuples)
+              - metric values (dict, float)
 
         See Also
         --------
@@ -202,13 +218,13 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
 
     def close(self):
         """Clear out futures to allow cleanup of threads."""
-        pending = [req for req in self._active.values() if not req.future.done()]
+        pending = list(self._active.values())
         with suppress(Empty):
-            while (x := self._queue.get_nowait()) is None:
+            while (x := self._queue.get_nowait()) is not None:
                 pending.append(x)
 
-        for req in pending:
-            req.future.set_exception(KeyboardInterrupt("Execution has been suspended"))
+        for future in (req.future for req in pending if not req.future.done()):
+            future.set_exception(KeyboardInterrupt("Execution has been suspended"))
 
         if self.intermediate is not None:
             self.final = self._best(self.final, self.intermediate)
@@ -216,23 +232,19 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
         self._t.join(timeout=self.POLL_TIMEOUT)  # used just to buffer so immediate successive opts don't race as much
 
     def __enter__(self):
-        """Magic convenience to use "with" to better control thread lifetime."""
+        """Idempotent dunder to better control thread lifetime."""
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        """Lifetime threads when using with."""
+        """Close the active optimization session on context exit."""
         self.close()
-
-    def _index_result(self, result: OptimizeResult | ScipyResult):
-        """Find proper index of result from active dict."""
-        return next((k for k, v in self._active.items() if np.array_equal(result.x, v.args)), -1)
 
     def _default_callback(self, intermediate_result: OptimizeResult | ScipyResult):
         """
         Set record of optimal point to intermediate.
 
         Generic callback used by InteractiveOptimizer for bookkeeping. Overriding/wrapping its behavior can be done through
-        the optimizer normalizer. This instance callback pierces self so intermediate is racy, and only truthful in terminal
+        the optimizer normalizer. This instance callback pierces self so intermediate is racy, and only truthful in terminal.
         """
         self.intermediate = self._best(self.intermediate, intermediate_result)
 
@@ -240,7 +252,7 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
         """Generate instance closures (separation for testing)."""
 
         def map(fn, iterable, *extras, **kwargs):
-            """Cooperative thread that defers evaluation of cost calls by scipy to the run engine."""
+            """Cooperative thread that defers evaluation of cost calls by optimizer to the run engine."""
             reqs = []
             for x in iterable:
                 future = Future()
@@ -248,13 +260,15 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
                 queue.put(req)
                 reqs.append(future)
                 thread_start.set()
+
             _, undone = wait(reqs, timeout=self.SUGGESTION_TIMEOUT, return_when=FIRST_EXCEPTION)
             data = [future.result() for future in reqs if future.done()]
             if any(undone):
                 raise TimeoutError("Optimizer thread has reached max timeout, and will close")
+
             return data
 
-        def cost(x):  # thread safety needs timeout so there is not infinite hang on programs
+        def cost(x):
             """Single mode backup to map when multithread interface is not present."""
             return map(None, [x])[0]
 
@@ -264,7 +278,7 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
                 res = self.optimizer.call(cost, self._default_callback, kws=kw)
                 thread_monitor.set_result(res)
             except (KeyboardInterrupt, TimeoutError) as e:
-                # have to have timeout, so made it that it can be restored to its state on agent auto reboot
+                # Preserve best intermediate if suspended or timed out mid run
                 if self.intermediate:
                     thread_monitor.set_result(self.intermediate)
                 else:
@@ -293,7 +307,8 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
         if current and current.fun < candidate.fun:
             return current
 
-        if (ind := self._index_result(candidate)) != -1:
+        ind = next((k for k, v in self._active.items() if np.array_equal(candidate.x, v.args)), -1)
+        if ind != -1:
             candidate.nit = ind
 
         return candidate
