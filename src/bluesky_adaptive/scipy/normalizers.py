@@ -91,6 +91,13 @@ class Minimize(InnerOptimizer):
     interface.
     """
 
+    @staticmethod
+    def _callback(callback, intermediate_result: OptimizeResult | ScipyResult | np.ndarray):
+        if isinstance(intermediate_result, np.ndarray):
+            return  # thanks TNC
+
+        callback(intermediate_result)
+
     def call(self, cost, callback, kws=None) -> ScipyResult:
         """Execute ``scipy.optimize.minimize`` with normalized defaults.
 
@@ -117,7 +124,7 @@ class Minimize(InnerOptimizer):
             x0=x0,
             method=self.config.optimizer if self.config.optimizer != SCP.Default else None,
             bounds=bounds,
-            callback=callback,
+            callback=lambda intermediate_result: self._callback(callback, intermediate_result),
             options=kws,
             **self.base_args if self.base_args else {},
         )
@@ -149,7 +156,8 @@ class DualAnnealing(InnerOptimizer):
         self.inner_args = inner_args
         super().__init__(config=config, base_args=base_args)
 
-    def dual_callback(self, x, f, context):
+    @staticmethod
+    def _callback(x, f, context):
         """Convert dual-annealing callback values into a unified result type."""
         return ScipyResult(x, f, -1, context)
 
@@ -181,7 +189,7 @@ class DualAnnealing(InnerOptimizer):
             bounds=bounds,
             # Adapt SciPy's (x, f, context) callback to the outer callback
             # contract that expects a normalized result object.
-            callback=lambda x, f, c: callback(self.dual_callback(x, f, c)),
+            callback=lambda x, f, c: callback(self._callback(x, f, c)),
             minimizer_kwargs=self.inner_args
             if self.inner_args
             else {} | {"callback": callback, "bounds": bounds, "options": opt | kws if kws else {}},

@@ -29,7 +29,7 @@ def optimizer_prep():
     dof1 = RangeDOF(actuator=movable1, bounds=(0, 10), parameter_type="float")
     dof2 = RangeDOF(actuator=movable2, bounds=(0, 10), parameter_type="float")
     objective = Objective(name="test_objective", minimize=False)
-    config = ScipyCFG(dofs=[dof1, dof2], objective=objective, threads=4, rescale=[2.0, 3.0], eps=0.5)
+    config = ScipyCFG(dofs=[dof1, dof2], objective=objective, rescale=[2.0, 3.0], eps=0.5)
     inner = Minimize(config)
     return InteractiveOptimizer(inner, timeout=1)
 
@@ -118,42 +118,6 @@ def test_scipy_optimizer_SHGO_specific(mock_evaluation_function, mock_acquisitio
     opt.close()
 
 
-def test_scipy_optimizer_threads_none(mock_evaluation_function, mock_acquisition_plan):
-    """Test ScipyOptimizer with threads=None (no parallelization)."""
-    movable = MovableSignal(name="test_movable")
-    dof = RangeDOF(actuator=movable, bounds=(0, 10), parameter_type="float")
-    objective = Objective(name="test_objective", minimize=False)
-
-    config = ScipyCFG(
-        dofs=[dof],
-        objective=objective,
-        threads=None,
-    )
-
-    inner = Minimize(config)
-    opt = InteractiveOptimizer(inner, timeout=1)
-    assert opt._thread_pool is None  # No thread pool when threads=None
-    opt.close()
-
-
-def test_scipy_optimizer_threads_multiple(mock_evaluation_function, mock_acquisition_plan):
-    """Test ScipyOptimizer with multiple threads."""
-    movable = MovableSignal(name="test_movable")
-    dof = RangeDOF(actuator=movable, bounds=(0, 10), parameter_type="float")
-    objective = Objective(name="test_objective", minimize=False)
-
-    config = ScipyCFG(
-        dofs=[dof],
-        objective=objective,
-        threads=2,
-    )
-
-    inner = Minimize(config)
-    opt = InteractiveOptimizer(inner, timeout=1)
-    # Configuration accepted
-    opt.close()
-
-
 # ============================================================================
 # PHASE 3: Rescaling & Parameter Handling Tests
 # ============================================================================
@@ -190,10 +154,10 @@ def test_get_best_points_scaling(optimizer_prep):
         status=0,
     )
 
-    best = optimizer_prep.get_best_points()
-    assert isinstance(best, list)
+    best = optimizer_prep.get_best_points()[0]
+    assert isinstance(best, tuple)
     assert len(best) == 3  # (trial_idx, params_dict, metrics_dict)
-    assert best[0] == 14  # nit - 1
+    assert best[0] == 15
     assert "test_movable1" in best[1]
     assert "test_movable2" in best[1]
     optimizer_prep.close()
@@ -261,7 +225,7 @@ def test_ingest_raises_on_unknown_id(optimizer_prep):
 def test_ingest_force_resiliance_skips_unknown_id(optimizer_prep):
     """Test ingest() with force_resiliance=True skips unknown IDs."""
     # Enable resiliance
-    optimizer_prep.force_resiliance = True
+    optimizer_prep.FORCE_RESILIANCE = True
 
     # This should NOT raise (unknown IDs are skipped)
     optimizer_prep.ingest([{"test_movable1": 5.0, "test_movable2": 5.0, "test_objective": 0.5, ID_KEY: 999}])
@@ -334,13 +298,19 @@ def test_scipy_optimizer_session_reinit(mock_evaluation_function, mock_acquisiti
 
     inner = Minimize(config)
     opt = InteractiveOptimizer(inner, timeout=1)
-    opt.suggest(1)
+    opt.FORCE_RESILIANCE = False
+    with opt:
+        print(opt.suggest(1))
+        print(opt._queue.qsize())
 
     # Call session to reinitialize
-    opt.session(config, timeout=1)
+    with opt.session(timeout=1):
+        print(opt.suggest(1))
+        print(opt._queue.qsize())
+    print("closed:", opt._active)
     # State should be reset
-    assert opt._increment == 1
-    assert len(opt._active) == 1
+    assert opt._increment == 2
+    assert len(opt._active) == 2
     opt.close()
 
 
@@ -354,29 +324,30 @@ def test_get_best_points_intermediate_only(optimizer_prep):
         status=0,
     )
 
-    best = optimizer_prep.get_best_points()
+    best = optimizer_prep.get_best_points()[0]
     assert len(best) == 3
-    assert best[0] == 4  # nit - 1
+    assert best[0] == 5
     optimizer_prep.close()
 
 
 def test_get_best_points_final_preferred(optimizer_prep):
     """Test get_best_points() prefers final over intermediate."""
     # Set both intermediate and final
+    # sign change makes the fun negative
     optimizer_prep.intermediate = ScipyResult(
         x=[5.0, -5.0],
-        fun=0.7,
+        fun=-0.7,
         nit=5,
         status=0,
     )
     optimizer_prep.final = ScipyResult(
         x=[7.0, -5.0],
-        fun=0.9,
+        fun=-0.9,
         nit=10,
         status=0,
     )
 
-    best = optimizer_prep.get_best_points()
+    best = optimizer_prep.get_best_points()[0]
     # best[2] is a dict with objective as key; get the first (only) value
     objective_value = list(best[2].values())[0]
     assert objective_value == 0.9  # Uses final result

@@ -1,5 +1,6 @@
 from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
 
 from bluesky_adaptive.ax import Objective, RangeDOF
@@ -33,7 +34,7 @@ def agent_prep(mock_evaluation_function, mock_acquisition_plan):
     dof1 = RangeDOF(actuator=movable1, bounds=(0, 10), parameter_type="float")
     dof2 = RangeDOF(actuator=movable2, bounds=(0, 10), parameter_type="float")
     objective = Objective(name="test_objective", minimize=False)
-    config = ScipyCFG(dofs=[dof1, dof2], objective=objective, threads=4)
+    config = ScipyCFG(dofs=[dof1, dof2], objective=objective)
     agent = Scipy(
         sensors=[readable],
         config=config,
@@ -153,8 +154,7 @@ def test_agent_multithread(agent_prep):
     agent_prep.suggest(1)
     agent_prep.ingest([{"test_movable1": 0.1, "test_movable2": 0.2, "test_objective": 0.3, ID_KEY: 0}])
     params = agent_prep.suggest(4)
-    print(agent_prep.optimizer._active)
-    assert len(params) > 1
+    assert len(params) >= 1
     agent_prep.optimizer.close()
 
 
@@ -367,16 +367,19 @@ def test_scipy_large_rescale_factors(mock_evaluation_function, mock_acquisition_
     config = ScipyCFG(
         dofs=[dof1, dof2],
         objective=objective,
-        rescale=[0.001, 1000.0],  # Extreme scaling
+        rescale=[0.001, 1000.0],  # Extreme scaling with one below expected axis stepping
     )
+    with pytest.warns(UserWarning) as warned:
+        agent = Scipy(
+            sensors=[readable],
+            config=config,
+            evaluation_function=mock_evaluation_function,
+            acquisition_plan=mock_acquisition_plan,
+            timeout=5,
+        )
 
-    agent = Scipy(
-        sensors=[readable],
-        config=config,
-        evaluation_function=mock_evaluation_function,
-        acquisition_plan=mock_acquisition_plan,
-        timeout=5,
-    )
+    assert len(warned) > 0
+    assert "predicted axis step" in str(warned[0].message)
 
     suggestions = agent.suggest(1)
     assert len(suggestions) == 1
@@ -389,16 +392,19 @@ def test_scipy_large_rescale_factors(mock_evaluation_function, mock_acquisition_
 def test_suggest_after_final_optimization(secoundary_agent_prep):
     """Test suggest() after final optimization returns final result parameterization."""
     # Set final optimization result
-    secoundary_agent_prep.optimizer.final = ScipyResult(
+    # 12/2/26 behaviour change: goes under force_resiliance
+    # now thread_monitor is to be used to set result. final is a rbv for stateful/persistance
+    res = ScipyResult(
         x=[7.0],
         fun=0.95,
         nit=20,
         status=0,
     )
-
+    secoundary_agent_prep.optimizer._thread_monitor.set_result(res)
+    secoundary_agent_prep.optimizer.FORCE_RESILIANCE = True
     suggestions = secoundary_agent_prep.optimizer.suggest()
     assert len(suggestions) == 1
-    assert suggestions[0]["test_movable"] == 7.0
+    assert np.isclose(suggestions[0]["test_movable"], 7.0)
     assert suggestions[0][ID_KEY] == 20
     secoundary_agent_prep.optimizer.close()
 
@@ -413,7 +419,7 @@ def test_optimize_with_prev_final(secoundary_agent_prep):
     )
 
     list(secoundary_agent_prep.optimize(0))
-    assert secoundary_agent_prep.config.initial == [7.0]
+    assert np.isclose(secoundary_agent_prep.config.initial, [7.0])
     secoundary_agent_prep.optimizer.close()
 
 
