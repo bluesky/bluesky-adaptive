@@ -52,59 +52,6 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
         self.final: OptimizeResult | ScipyResult | None = None
         self.session(timeout=timeout)
 
-    def _index_result(self, result: OptimizeResult | ScipyResult):
-        """Find proper index of result from active dict."""
-        return next((k for k, v in self._active.items() if np.array_equal(result.x, v.args)), -1)
-
-    def _default_callback(self, intermediate_result: OptimizeResult | ScipyResult):
-        """
-        Set record of optimal point to intermediate.
-
-        Generic callback used by InteractiveOptimizer for bookkeeping. Overriding/wrapping its behavior can be done through
-        the optimizer normalizer. This instance callback pierces self so intermediate is racy, and only truthful in terminal
-        """
-        self.intermediate = self._best(self.intermediate, intermediate_result)
-
-    def _instance(self, queue, thread_monitor, thread_start, kw: dict):
-        """Generate instance closures (separation for testing)."""
-
-        def map(fn, iterable, *extras, **kwargs):
-            """Cooperative thread that defers evaluation of cost calls by scipy to the run engine."""
-            reqs = []
-            for x in iterable:
-                future = Future()
-                req = _Request(args=x, future=future)
-                queue.put(req)
-                reqs.append(future)
-                thread_start.set()
-            _, undone = wait(reqs, timeout=self.SUGGESTION_TIMEOUT, return_when=FIRST_EXCEPTION)
-            data = [future.result() for future in reqs if future.done()]
-            if any(undone):
-                raise TimeoutError("Optimizer thread has reached max timeout, and will close")
-            return data
-
-        def cost(x):  # thread safety needs timeout so there is not infinite hang on programs
-            """Single mode backup to map when multithread interface is not present."""
-            return map(None, [x])[0]
-
-        def mini_worker():
-            try:
-                kw["workers"] = map
-                res = self.optimizer.call(cost, self._default_callback, kws=kw)
-                thread_monitor.set_result(res)
-            except (KeyboardInterrupt, TimeoutError) as e:
-                # have to have timeout, so made it that it can be restored to its state on agent auto reboot
-                if self.intermediate:
-                    thread_monitor.set_result(self.intermediate)
-                else:
-                    forward = _OptimizerSuspension("optimizer has suspended before an optimum could be predicted")
-                    forward.__cause__ = e
-                    thread_monitor.set_exception(forward)
-            except Exception as e:
-                thread_monitor.set_exception(e)
-
-        return cost, map, mini_worker
-
     def session(self, timeout: int | None = None):
         """
         Through path for initialization and stateful reinitialization of optimization.
@@ -275,6 +222,59 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
 
         if self.intermediate is not None:
             self.final = self._best(self.final, self.intermediate)
+
+    def _index_result(self, result: OptimizeResult | ScipyResult):
+        """Find proper index of result from active dict."""
+        return next((k for k, v in self._active.items() if np.array_equal(result.x, v.args)), -1)
+
+    def _default_callback(self, intermediate_result: OptimizeResult | ScipyResult):
+        """
+        Set record of optimal point to intermediate.
+
+        Generic callback used by InteractiveOptimizer for bookkeeping. Overriding/wrapping its behavior can be done through
+        the optimizer normalizer. This instance callback pierces self so intermediate is racy, and only truthful in terminal
+        """
+        self.intermediate = self._best(self.intermediate, intermediate_result)
+
+    def _instance(self, queue, thread_monitor, thread_start, kw: dict):
+        """Generate instance closures (separation for testing)."""
+
+        def map(fn, iterable, *extras, **kwargs):
+            """Cooperative thread that defers evaluation of cost calls by scipy to the run engine."""
+            reqs = []
+            for x in iterable:
+                future = Future()
+                req = _Request(args=x, future=future)
+                queue.put(req)
+                reqs.append(future)
+                thread_start.set()
+            _, undone = wait(reqs, timeout=self.SUGGESTION_TIMEOUT, return_when=FIRST_EXCEPTION)
+            data = [future.result() for future in reqs if future.done()]
+            if any(undone):
+                raise TimeoutError("Optimizer thread has reached max timeout, and will close")
+            return data
+
+        def cost(x):  # thread safety needs timeout so there is not infinite hang on programs
+            """Single mode backup to map when multithread interface is not present."""
+            return map(None, [x])[0]
+
+        def mini_worker():
+            try:
+                kw["workers"] = map
+                res = self.optimizer.call(cost, self._default_callback, kws=kw)
+                thread_monitor.set_result(res)
+            except (KeyboardInterrupt, TimeoutError) as e:
+                # have to have timeout, so made it that it can be restored to its state on agent auto reboot
+                if self.intermediate:
+                    thread_monitor.set_result(self.intermediate)
+                else:
+                    forward = _OptimizerSuspension("optimizer has suspended before an optimum could be predicted")
+                    forward.__cause__ = e
+                    thread_monitor.set_exception(forward)
+            except Exception as e:
+                thread_monitor.set_exception(e)
+
+        return cost, map, mini_worker
 
     def _parametrize(self, x: Iterable[float] | np.ndarray):
         return dict(zip(self._params, self._map_coords(x), strict=True))
