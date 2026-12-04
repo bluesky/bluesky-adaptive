@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from itertools import islice
 from queue import Empty, Queue
 from threading import Event, Thread
-from typing import Any, cast
+from typing import Any
 from warnings import warn
 
 import numpy as np
@@ -32,8 +32,8 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
     def __init__(self, optimizer: InnerOptimizer, config: ScipyCFG | None = None, timeout: int | None = 200):
         self.config = config = config if config else optimizer.config
         self.optimizer = optimizer
-        self.FORCE_RESILIANCE = False       # kinda hidden for now
-        self.POLL_TIMEOUT = 0.1             # also hidden for now
+        self.FORCE_RESILIANCE = False  # kinda hidden for now
+        self.POLL_TIMEOUT = 0.1  # also hidden for now
         self._params: list[str] = [dof.parameter_name for dof in config.dofs]
         self._objective: Objective = config.objective
         self._sign = 1 if config.objective.minimize else -1
@@ -121,12 +121,15 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
         # there are some config options which can change between runs, this just allows updates to these config values
         config = self.config
         self._bounds = [tuple(np.divide(dof.bounds, s)) for dof, s in zip(config.dofs, self._scale, strict=True)]
-        kw = ({"bounds": self._bounds} |
-            {k: v for k, v in {
+        kw = {"bounds": self._bounds} | {
+            k: v
+            for k, v in {
                 "maxiter": config.max_iter,
                 "eps": config.eps,
-                "x0": np.divide(config.initial, self._scale) if config.initial is not None else None
-            }.items() if v is not None})
+                "x0": np.divide(config.initial, self._scale) if config.initial is not None else None,
+            }.items()
+            if v is not None
+        }
 
         p_eps = np.array(self._scale) * (config.eps or 1e-8)
         if any(self._stepsize > p_eps):
@@ -252,7 +255,7 @@ class InteractiveOptimizer(Optimizer, SupportsStoppingCriteria):
         navigate_to_best : Plan stub to move actuators to a best point.
         """
         result = self.final or self.intermediate
-        if (result is None):
+        if result is None:
             raise ValueError("no optimization epoch has been recorded")
 
         return [(result.nit, self._parametrize(result.x), {self._objective.name: result.fun * self._sign})]
