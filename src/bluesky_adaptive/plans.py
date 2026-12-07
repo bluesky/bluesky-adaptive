@@ -151,6 +151,9 @@ def _acquire_and_evaluate(
         uid = yield from acquisition_plan(
             suggestions, optimization_problem.actuators, optimization_problem.sensors, **acquisition_plan_kwargs
         )
+        # A checkpoint here keeps the closed acquisition out of the replay window of the evaluation,
+        # whichever plan ran it; resuming evaluation then cannot replay its messages.
+        yield Msg("checkpoint")
         outcomes = yield from call_in_thread(optimization_problem.evaluation_function, uid, suggestions)
         _validate_outcomes(outcomes, suggestions)
     except Exception:
@@ -495,6 +498,9 @@ def acquire_baseline(
     # The baseline becomes a trial only when it is ingested, so no failures are registered.
     try:
         uid = yield from acquisition_plan(points, actuators, optimization_problem.sensors, **(acquisition_plan_kwargs or {}))
+        # A checkpoint here keeps the closed acquisition out of the replay window of the evaluation,
+        # whichever plan ran it; resuming evaluation then cannot replay its messages.
+        yield Msg("checkpoint")
         outcomes = yield from call_in_thread(optimization_problem.evaluation_function, uid, points)
         _validate_outcomes(outcomes, points)
         yield from call_in_thread(optimizer.ingest, [{**outcomes[0], **parameterization_copy}])
