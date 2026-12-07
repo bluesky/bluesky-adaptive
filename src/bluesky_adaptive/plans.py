@@ -208,13 +208,6 @@ def optimize(
     --------
     bluesky_adaptive.protocols.OptimizationProblem : The problem to solve.
     bluesky_adaptive.protocols.Checkpointable : The protocol for checkpointable objects.
-
-    Notes
-    -----
-    A checkpoint is emitted between acquisition and evaluation, for the built-in plan and for
-    custom ones alike. A deferred pause requested during acquisition therefore takes effect
-    after the acquisition run closes, before evaluation, and a deferred pause requested during
-    evaluation takes effect at the end of the iteration.
     """
     optimizer = optimization_problem.optimizer
     if iterations is None and not isinstance(optimizer, SupportsStoppingCriteria):
