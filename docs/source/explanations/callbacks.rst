@@ -55,8 +55,8 @@ An optimization run contains the same document types as any other Bluesky run:
     One ``primary`` stream. Its ``object_keys`` name the parameter fields under ``"parameters"``
     and the outcome fields under ``"outcomes"``. If the optimizer implements
     :class:`~bluesky_adaptive.protocols.StoresPoints`, as :class:`~bluesky_adaptive.ax.optimizer.AxOptimizer`
-    does, its ``describe_points()`` after the run's first step is ingested defines these fields and their data
-    keys; otherwise the first evaluated point defines them. If the optimizer implements
+    does, its ``describe_points()`` method defines these fields and their data keys; 
+    otherwise the first evaluated point defines them. If the optimizer implements
     :class:`bluesky.protocols.Configurable`, its configuration is recorded under ``configuration["optimizer"]``.
 
 ``event``

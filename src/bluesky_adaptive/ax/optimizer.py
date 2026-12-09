@@ -77,15 +77,6 @@ class AxOptimizer(
 
     This is the built-in implementation of the :class:`bluesky_adaptive.protocols.Optimizer` protocol.
 
-    As :class:`bluesky_adaptive.protocols.StoresPoints`, it reports ingested points as Ax stored them: their
-    parameters, and for each metric ``m`` of the experiment its mean ``m`` and standard error ``m_sem``, NaN when
-    the evaluation gave none. Optimization runs record the metrics that the experiment has once their first step
-    is ingested. Ax adds an outcome that is not one of its metrics as a tracking metric when it is ingested, so
-    one that first appears in a later step is recorded from the next run on; configure it beforehand, for example
-    with ``ax_client.configure_tracking_metrics``, to record it in every run. As a
-    :class:`bluesky.protocols.Configurable`, it reports the objective, outcome constraints, and parameter
-    constraints.
-
     Parameters
     ----------
     parameters : Sequence[RangeParameterConfig | ChoiceParameterConfig]

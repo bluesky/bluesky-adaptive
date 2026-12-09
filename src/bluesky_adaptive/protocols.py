@@ -134,14 +134,7 @@ class Checkpointable(Protocol):
 
 @runtime_checkable
 class StoresPoints(Protocol):
-    """
-    An optimizer that reports the parameters and outcomes it stored for ingested points.
-
-    Optimization runs call :meth:`describe_points` once, after ingesting their first step, so it may use that
-    data, and use it as the ``primary`` stream's data keys. After ingesting each step, they record what
-    :meth:`get_points` returns for the step's suggestion IDs instead of the suggestions and outcomes. Without
-    this protocol, the first evaluated point defines the fields.
-    """
+    """An optimizer that reports the parameters and outcomes it stored for ingested points."""
 
     def describe_points(self) -> dict[str, DataKey]:
         """
@@ -185,9 +178,6 @@ class Optimizer(Protocol):
 
     The optimization plans and the Queue Server runner call ``suggest`` and ``ingest`` in a worker
     thread, so they may block without stalling the RunEngine or the runner's event loop.
-
-    An optimizer may also implement :class:`StoresPoints` to define the fields and values of its optimization
-    runs, and :class:`bluesky.protocols.Configurable`, synchronously, to record its configuration in them.
 
     See Also
     --------
