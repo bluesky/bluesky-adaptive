@@ -1,12 +1,13 @@
 """Protocols that bridge between optimizer backends and Bluesky."""
 
 import uuid
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Generic, Literal, Protocol, TypeVar, runtime_checkable
 
 from bluesky.protocols import EventCollectable, EventPageCollectable, Flyable, HasName, Movable, Readable
 from bluesky.utils import MsgGenerator, plan
+from event_model import DataKey
 
 
 @runtime_checkable
@@ -132,6 +133,48 @@ class Checkpointable(Protocol):
 
 
 @runtime_checkable
+class StoresPoints(Protocol):
+    """
+    An optimizer that reports the parameters and outcomes it stored for ingested points.
+
+    Optimization runs call :meth:`describe_points` once, after ingesting their first step, so it may use that
+    data, and use it as the ``primary`` stream's data keys. After ingesting each step, they record what
+    :meth:`get_points` returns for the step's suggestion IDs instead of the suggestions and outcomes. Without
+    this protocol, the first evaluated point defines the fields.
+    """
+
+    def describe_points(self) -> dict[str, DataKey]:
+        """
+        Describe every parameter and outcome field that :meth:`get_points` reports.
+
+        Returns
+        -------
+        dict[str, DataKey]
+            The data key of each field, keyed by field name.
+        """
+        ...
+
+    def get_points(self, ids: Sequence[Hashable]) -> Sequence[tuple[Any, Mapping, Mapping]]:
+        """
+        Get the parameters and outcomes stored for ingested points.
+
+        Parameters
+        ----------
+        ids : Sequence[Hashable]
+            The ``"_id"`` of each point.
+
+        Returns
+        -------
+        Sequence[tuple[Any, Mapping, Mapping]]
+            For each ID, in order, a tuple of:
+              - the ``"_id"``
+              - its parameters
+              - its outcomes
+        """
+        ...
+
+
+@runtime_checkable
 class Optimizer(Protocol):
     """
     A minimal optimizer interface for optimization.
@@ -142,6 +185,9 @@ class Optimizer(Protocol):
 
     The optimization plans and the Queue Server runner call ``suggest`` and ``ingest`` in a worker
     thread, so they may block without stalling the RunEngine or the runner's event loop.
+
+    An optimizer may also implement :class:`StoresPoints` to define the fields and values of its optimization
+    runs, and :class:`bluesky.protocols.Configurable`, synchronously, to record its configuration in them.
 
     See Also
     --------

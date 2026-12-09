@@ -53,12 +53,19 @@ An optimization run contains the same document types as any other Bluesky run:
 
 ``descriptor``
     One ``primary`` stream. Its ``object_keys`` name the parameter fields under ``"parameters"``
-    and the outcome fields under ``"outcomes"``.
+    and the outcome fields under ``"outcomes"``. If the optimizer implements
+    :class:`~bluesky_adaptive.protocols.StoresPoints`, as :class:`~bluesky_adaptive.ax.optimizer.AxOptimizer`
+    does, its ``describe_points()`` after the run's first step is ingested defines these fields and their data
+    keys; otherwise the first evaluated point defines them. If the optimizer implements
+    :class:`bluesky.protocols.Configurable`, its configuration is recorded under ``configuration["optimizer"]``.
 
 ``event``
     One event per evaluated point: its parameter and outcome values, its suggestion ID
     (``adaptive_suggestion_id``), its iteration (``adaptive_iteration``), and the UID returned by
     the acquisition plan (``adaptive_acquisition_uid``), or the queue item UID for a ``QueueserverAgent``.
+    If the optimizer stores points, the values are what its ``get_points()`` returns after the step is
+    ingested, such as each Ax metric's mean and standard error (``<metric>_sem``). A field it stores but had
+    not described after the run's first step is not recorded, and a warning is logged.
 
 ``stop``
     Completion status and reason, useful for summaries or cleanup.

@@ -494,3 +494,94 @@ def test_ax_optimizer_should_stop_with_base_global_strategy():
     should_stop, reason = optimizer.should_stop()
     assert should_stop is True
     assert "2 trials" in reason
+
+
+def _recorded_optimizer() -> AxOptimizer:
+    return AxOptimizer(
+        parameters=[
+            RangeParameterConfig(name="x", bounds=(-5.0, 5.0), parameter_type="float"),
+            RangeParameterConfig(name="n", bounds=(0, 3), parameter_type="int"),
+            ChoiceParameterConfig(name="mode", values=["fast", "fine"], parameter_type="str", is_ordered=False),
+        ],
+        objective="-y",
+        outcome_constraints=["c <= 1"],
+    )
+
+
+def test_ax_optimizer_describes_the_current_search_space_and_each_metric_with_its_standard_error():
+    optimizer = _recorded_optimizer()
+    optimizer.reconfigure_search_space({"x": (-4.0, 4.0)})
+
+    data_keys = optimizer.describe_points()
+
+    assert set(data_keys) == {"x", "n", "mode", "y", "y_sem", "c", "c_sem"}
+    assert data_keys["x"]["limits"] == {"control": {"low": -4.0, "high": 4.0}}
+    assert (data_keys["n"]["dtype"], data_keys["n"]["limits"]) == ("integer", {"control": {"low": 0, "high": 3}})
+    assert (data_keys["mode"]["dtype"], data_keys["mode"]["choices"]) == ("string", ["fast", "fine"])
+    assert {(data_keys[field]["dtype"], tuple(data_keys[field]["shape"])) for field in ("y", "y_sem", "c", "c_sem")} == {
+        ("number", ())
+    }
+
+
+def test_ax_optimizer_gets_points_as_ax_stored_them():
+    optimizer = _recorded_optimizer()
+    first, second = optimizer.suggest(num_points=2)
+    optimizer.ingest([{"_id": first["_id"], "y": 2.0, "c": (0.5, 0.1)}, {"_id": second["_id"], "y": (3.0, None)}])
+
+    (first_id, first_parameters, first_outcomes), (second_id, _, second_outcomes) = optimizer.get_points(
+        [first["_id"], second["_id"]]
+    )
+
+    assert (first_id, second_id) == (first["_id"], second["_id"])
+    assert first_parameters == {k: v for k, v in first.items() if k != "_id"}
+    assert {**first_parameters, **first_outcomes}.keys() == optimizer.describe_points().keys()
+    assert (first_outcomes["y"], first_outcomes["c"], first_outcomes["c_sem"]) == (2.0, 0.5, 0.1)
+    assert np.isnan(first_outcomes["y_sem"])
+    assert second_outcomes["y"] == 3.0
+    assert all(np.isnan(second_outcomes[field]) for field in ("y_sem", "c", "c_sem"))
+
+
+def test_ax_optimizer_gets_the_ingested_baseline():
+    optimizer = _recorded_optimizer()
+    optimizer.ingest([{"_id": "baseline", "x": 1.0, "n": 2, "mode": "fine", "y": 4.0, "c": 0.0}])
+    optimizer.ingest([{"x": 2.0, "n": 1, "mode": "fast", "y": 5.0, "c": 0.0}])
+
+    ((point_id, parameters, outcomes),) = optimizer.get_points(["baseline"])
+
+    assert (point_id, parameters, outcomes["y"]) == ("baseline", {"x": 1.0, "n": 2, "mode": "fine"}, 4.0)
+
+
+def test_ax_optimizer_rejects_a_metric_named_like_another_metrics_standard_error():
+    optimizer = AxOptimizer(
+        parameters=[RangeParameterConfig(name="x", bounds=(0.0, 1.0), parameter_type="float")],
+        objective="-y",
+        outcome_constraints=["y_sem <= 1"],
+    )
+
+    with pytest.raises(ValueError, match="y_sem"):
+        optimizer.describe_points()
+
+
+def test_ax_optimizer_configuration_round_trips_through_the_constructor():
+    parameters = [
+        RangeParameterConfig(name="x", bounds=(0.0, 3.0), parameter_type="float"),
+        RangeParameterConfig(name="w", bounds=(0.0, 3.0), parameter_type="float"),
+    ]
+    optimizer = AxOptimizer(
+        parameters=parameters,
+        objective="-y, z",
+        outcome_constraints=["y <= 0.1", "q >= 2"],
+        parameter_constraints=["x + 2*w <= 2"],
+    )
+
+    configuration = {key: reading["value"] for key, reading in optimizer.read_configuration().items()}
+    rebuilt = AxOptimizer(
+        parameters=parameters,
+        objective=configuration["objective"],
+        outcome_constraints=configuration["outcome_constraints"],
+        parameter_constraints=configuration["parameter_constraints"],
+    )
+
+    assert set(optimizer.describe_configuration()) == set(configuration)
+    assert sorted(configuration["outcome_constraints"]) == ["q >= 2", "y <= 0.1"]
+    assert {key: reading["value"] for key, reading in rebuilt.read_configuration().items()} == configuration

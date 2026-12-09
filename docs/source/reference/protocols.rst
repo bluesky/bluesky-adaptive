@@ -97,3 +97,12 @@ Checkpointable
    :undoc-members:
    :show-inheritance:
    :inherited-members:
+
+StoresPoints
+------------
+
+.. autoclass:: bluesky_adaptive.protocols.StoresPoints
+   :members:
+   :undoc-members:
+   :show-inheritance:
+   :inherited-members:

@@ -3,14 +3,15 @@
 import copy
 import logging
 import time
-from collections.abc import Iterable, Mapping, Sequence
-from typing import Any, Literal, cast
+from collections.abc import Awaitable, Iterable, Mapping, Sequence
+from typing import Any, Literal, NamedTuple, TypeVar, cast
 
 import numpy as np
+from bluesky.protocols import Configurable
 from bluesky.utils import RequestAbort, RequestStop
-from event_model import ComposeEvent, DataKey, compose_run
+from event_model import ComposeEvent, Configuration, DataKey, compose_run
 
-from .protocols import ID_KEY, DocumentCallback
+from .protocols import ID_KEY, DocumentCallback, Optimizer, StoresPoints
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +20,56 @@ ITERATION_FIELD: Literal["adaptive_iteration"] = "adaptive_iteration"
 ACQUISITION_UID_FIELD: Literal["adaptive_acquisition_uid"] = "adaptive_acquisition_uid"
 PARAMETERS_OBJECT_KEY: Literal["parameters"] = "parameters"
 OUTCOMES_OBJECT_KEY: Literal["outcomes"] = "outcomes"
+OPTIMIZER_OBJECT_KEY: Literal["optimizer"] = "optimizer"
 _RESERVED_PREFIX = "adaptive_"
+_BOOKKEEPING_FIELDS = (SUGGESTION_ID_FIELD, ITERATION_FIELD, ACQUISITION_UID_FIELD)
+
+_T = TypeVar("_T")
+
+
+def _synchronous(result: _T | Awaitable[_T], method: str) -> _T:
+    """Return the result of an optimizer method that Bluesky's ``Configurable`` allows to be asynchronous."""
+    if isinstance(result, Awaitable):
+        raise TypeError(
+            f"The optimizer's {method}() returned an awaitable. Optimization runs are recorded outside the RunEngine, "
+            "so it must return its result directly."
+        )
+    return result
+
+
+class StoredStep(NamedTuple):
+    """What an optimizer stored for an ingested step, as returned by :func:`ingest_and_get_points`."""
+
+    description: dict[str, DataKey] | None
+    """``describe_points()`` after the step was ingested, if requested, else ``None``."""
+    points: Sequence[tuple[Any, Mapping, Mapping]]
+    """``get_points()`` of the step's IDs; empty if the optimizer does not store points."""
+
+
+def ingest_and_get_points(optimizer: Optimizer, points: Sequence[Mapping], *, describe: bool) -> StoredStep:
+    """
+    Ingest evaluated points into the optimizer, then get what a :class:`~.protocols.StoresPoints` optimizer stored.
+
+    Parameters
+    ----------
+    optimizer : Optimizer
+        The optimizer to ingest into.
+    points : Sequence[Mapping]
+        The evaluated points, each with a ``"_id"``.
+    describe : bool
+        Whether to also get ``describe_points()`` after ingesting, as :attr:`RunRecorder.needs_description`
+        requires for a run's first step.
+
+    Returns
+    -------
+    StoredStep
+        The description, if requested, and the stored points. Empty if the optimizer does not store points.
+    """
+    optimizer.ingest(points)
+    if not isinstance(optimizer, StoresPoints):
+        return StoredStep(None, ())
+    description = dict(optimizer.describe_points()) if describe else None
+    return StoredStep(description, optimizer.get_points([point[ID_KEY] for point in points]))
 
 
 def _event_value(value: Any) -> Any:
@@ -42,6 +92,22 @@ def _infer_data_key(value: Any) -> DataKey:
     return DataKey(source="bluesky_adaptive", dtype=dtype, shape=[], dtype_numpy=dtype_numpy)
 
 
+def _inferred_values(suggestion: Mapping, outcome: Mapping) -> dict[str, Any]:
+    """Return the parameter and outcome values of a point, raising if a name is reserved or shared."""
+    parameters = {k: _event_value(v) for k, v in suggestion.items() if k != ID_KEY}
+    results = {k: _event_value(v) for k, v in outcome.items() if k != ID_KEY}
+    reserved = sorted(k for k in (*parameters, *results) if k.startswith(_RESERVED_PREFIX))
+    if reserved:
+        raise ValueError(
+            f"Parameter and outcome names must not start with {_RESERVED_PREFIX!r}, which is reserved for "
+            f"record fields. Got {reserved!r}."
+        )
+    shared = sorted(parameters.keys() & results.keys())
+    if shared:
+        raise ValueError(f"A parameter and an outcome must not share a name. Got {shared!r}.")
+    return {**parameters, **results}
+
+
 class RunRecorder:
     """
     Records one optimization run as a Bluesky run composed with event-model, without a RunEngine.
@@ -50,6 +116,13 @@ class RunRecorder:
     ``primary`` event holding its suggestion ID, iteration, and acquisition UID, followed by its
     parameters and outcomes. The descriptor's ``object_keys`` name the parameter fields under
     ``"parameters"`` and the outcome fields under ``"outcomes"``.
+
+    If the optimizer implements :class:`~bluesky_adaptive.protocols.StoresPoints`, its ``describe_points()``
+    after the run's first step is ingested defines the fields and their data keys, and each event holds what
+    its ``get_points()`` returns for the point. Otherwise the first recorded step defines the fields, inferred
+    from the suggestions and outcomes. If the optimizer is :class:`bluesky.protocols.Configurable`, its
+    configuration is the descriptor's ``configuration`` under ``"optimizer"``; it is read synchronously, once,
+    before the start document is sent.
 
     Every callback receives every later document even if another callback raises: the first exception
     is raised once the documents have reached all callbacks, and later ones are logged. If a callback
@@ -62,9 +135,28 @@ class RunRecorder:
         The callbacks that receive the documents.
     metadata : Mapping[str, Any]
         Start document metadata, deep-copied.
+    optimizer : Optimizer
+        The optimizer whose evaluated points are recorded.
+
+    Raises
+    ------
+    TypeError
+        If the optimizer's ``read_configuration()`` or ``describe_configuration()`` returns an awaitable.
     """
 
-    def __init__(self, *, callbacks: Iterable[DocumentCallback], metadata: Mapping[str, Any]) -> None:
+    def __init__(self, *, callbacks: Iterable[DocumentCallback], metadata: Mapping[str, Any], optimizer: Optimizer) -> None:
+        self._stores_points = isinstance(optimizer, StoresPoints)
+        self._described_keys: dict[str, DataKey] | None = None
+        self._configuration: dict[str, Configuration] = {}
+        if isinstance(optimizer, Configurable):
+            readings = _synchronous(optimizer.read_configuration(), "read_configuration")
+            self._configuration[OPTIMIZER_OBJECT_KEY] = Configuration(
+                data={key: reading["value"] for key, reading in readings.items()},
+                timestamps={key: reading["timestamp"] for key, reading in readings.items()},
+                data_keys=dict(_synchronous(optimizer.describe_configuration(), "describe_configuration")),
+            )
+        self._undescribed: set[str] = set()
+
         bundle = compose_run(metadata=copy.deepcopy(dict(metadata)))
         self._compose_descriptor = bundle.compose_descriptor
         self._compose_stop = bundle.compose_stop
@@ -99,15 +191,28 @@ class RunRecorder:
         if first_error is not None:
             raise first_error
 
+    @property
+    def needs_description(self) -> bool:
+        """Whether the next recorded step must carry ``describe_points()``: a first step of a StoresPoints optimizer."""
+        return self._stores_points and self._described_keys is None
+
     def record(
-        self, iteration: int, acquisition_uid: Any, suggestions: Sequence[Mapping], outcomes: Sequence[Mapping]
+        self,
+        iteration: int,
+        acquisition_uid: Any,
+        suggestions: Sequence[Mapping],
+        outcomes: Sequence[Mapping],
+        stored: StoredStep,
     ) -> None:
         """
         Record one evaluated step as one event per suggestion, in suggestion order.
 
-        The first recorded step defines the fields and sends the descriptor. A step that does not
-        match those fields raises before any of its documents are sent. The outcomes must already be
-        validated against the suggestions with ``utils._validate_outcomes``.
+        The first recorded step sends the descriptor. If the optimizer stores points, the first step's
+        description defines the run's fields, and each event holds the values the optimizer stored for that
+        suggestion; a field it stored but did not describe then is not recorded, with a warning the first time.
+        Otherwise the first recorded step defines the fields, and a step that does not match them raises before
+        any of its documents are sent. The outcomes must already be validated against the suggestions with
+        ``utils._validate_outcomes``.
 
         Parameters
         ----------
@@ -119,69 +224,98 @@ class RunRecorder:
         suggestions : Sequence[Mapping]
             The evaluated suggestions.
         outcomes : Sequence[Mapping]
-            The outcomes, matched to suggestions by ``"_id"``.
+            The outcomes, matched to suggestions by ``"_id"``. Recorded if the optimizer does not store points.
+        stored : StoredStep
+            What :func:`ingest_and_get_points` returned for the step, with the description while
+            :attr:`needs_description` is true. Recorded if the optimizer stores points.
 
         Raises
         ------
         ValueError
-            If a parameter or outcome name starts with ``"adaptive_"``, a parameter and an outcome share
+            If a field the optimizer describes starts with ``"adaptive_"``, or the optimizer does not store
+            points and a parameter or outcome name starts with ``"adaptive_"``, a parameter and an outcome share
             a name, or a point's fields differ from the fields of the first recorded step.
         """
-        outcome_by_id = {outcome[ID_KEY]: outcome for outcome in outcomes}
-        acquisition_value = acquisition_uid if isinstance(acquisition_uid, str) else repr(acquisition_uid)
-        rows: list[dict[str, Any]] = []
-        object_keys: dict[str, list[str]] = {}
-        for suggestion in suggestions:
-            parameters = {k: _event_value(v) for k, v in suggestion.items() if k != ID_KEY}
-            results = {k: _event_value(v) for k, v in outcome_by_id[suggestion[ID_KEY]].items() if k != ID_KEY}
-            reserved = sorted(k for k in (*parameters, *results) if k.startswith(_RESERVED_PREFIX))
+        described_keys = self._described_keys
+        if self.needs_description:
+            described_keys = cast(dict[str, DataKey], stored.description)
+            reserved = sorted(key for key in described_keys if key.startswith(_RESERVED_PREFIX))
             if reserved:
                 raise ValueError(
-                    f"Parameter and outcome names must not start with {_RESERVED_PREFIX!r}, which is reserved for "
-                    f"record fields. Got {reserved!r}."
+                    f"Optimizer fields must not start with {_RESERVED_PREFIX!r}, which is reserved for record fields. "
+                    f"Got {reserved!r}."
                 )
-            shared = sorted(parameters.keys() & results.keys())
-            if shared:
-                raise ValueError(f"A parameter and an outcome must not share a name. Got {shared!r}.")
-            if not object_keys:
-                object_keys = {PARAMETERS_OBJECT_KEY: list(parameters), OUTCOMES_OBJECT_KEY: list(results)}
+            self._described_keys = described_keys
+
+        outcome_by_id = {outcome[ID_KEY]: outcome for outcome in outcomes}
+        stored_by_id = {point_id: (parameters, results) for point_id, parameters, results in stored.points}
+        acquisition_value = acquisition_uid if isinstance(acquisition_uid, str) else repr(acquisition_uid)
+        rows: list[dict[str, Any]] = []
+        for suggestion in suggestions:
+            if described_keys is None:
+                values = _inferred_values(suggestion, outcome_by_id[suggestion[ID_KEY]])
+            else:
+                parameters, results = stored_by_id[suggestion[ID_KEY]]
+                stored_values = {**parameters, **results}
+                undescribed = sorted(stored_values.keys() - described_keys.keys() - self._undescribed)
+                if undescribed:
+                    self._undescribed.update(undescribed)
+                    logger.warning(
+                        "The optimizer stored %r, which it did not describe after this run's first step, so this run "
+                        "does not record them. Declare them before a run's first step is ingested to record them.",
+                        undescribed,
+                    )
+                values = {key: stored_values[key] for key in described_keys if key in stored_values}
             rows.append(
                 {
                     SUGGESTION_ID_FIELD: str(suggestion[ID_KEY]),
                     ITERATION_FIELD: iteration,
                     ACQUISITION_UID_FIELD: acquisition_value,
-                    **parameters,
-                    **results,
+                    **values,
                 }
             )
         if not rows:
             return
 
         fields = self._fields or set(rows[0])
-        for row in rows:
-            if set(row) != fields:
-                raise ValueError(
-                    f"Every recorded point must have the fields {sorted(fields)!r}. "
-                    f"Suggestion {row[SUGGESTION_ID_FIELD]!r} has {sorted(row)!r}."
-                )
+        if described_keys is None:
+            for row in rows:
+                if set(row) != fields:
+                    raise ValueError(
+                        f"Every recorded point must have the fields {sorted(fields)!r}. "
+                        f"Suggestion {row[SUGGESTION_ID_FIELD]!r} has {sorted(row)!r}."
+                    )
 
-        descriptor = None
-        if self._compose_event is None:
+        documents: list[tuple[str, Mapping[str, Any]]] = []
+        compose_event = self._compose_event
+        if compose_event is None:
+            first_id = suggestions[0][ID_KEY]
+            if described_keys is None:
+                data_keys = {key: _infer_data_key(value) for key, value in rows[0].items()}
+                parameter_keys = suggestions[0].keys()
+            else:
+                data_keys = {field: _infer_data_key(rows[0][field]) for field in _BOOKKEEPING_FIELDS}
+                data_keys.update(described_keys)
+                parameter_keys = stored_by_id[first_id][0].keys()
+            value_keys = [key for key in data_keys if key not in _BOOKKEEPING_FIELDS]
             bundle = self._compose_descriptor(
                 name="primary",
-                data_keys={key: _infer_data_key(value) for key, value in rows[0].items()},
-                object_keys=object_keys,
+                data_keys=data_keys,
+                object_keys={
+                    PARAMETERS_OBJECT_KEY: [key for key in value_keys if key in parameter_keys],
+                    OUTCOMES_OBJECT_KEY: [key for key in value_keys if key not in parameter_keys],
+                },
+                configuration=self._configuration,
             )
-            descriptor = bundle.descriptor_doc
-            self._compose_event = bundle.compose_event
-            self._fields = fields
-        now = time.time()
-        events = [self._compose_event(data=row, timestamps=dict.fromkeys(row, now), time=now) for row in rows]
-        documents: list[tuple[str, Mapping[str, Any]]] = []
-        if descriptor is not None:
+            compose_event = bundle.compose_event
             # The event composer validates later events against this descriptor, and consumers such as
             # TiledWriter modify the descriptor they receive.
-            documents.append(("descriptor", copy.deepcopy(descriptor)))
+            documents.append(("descriptor", copy.deepcopy(bundle.descriptor_doc)))
+        now = time.time()
+        events = [compose_event(data=row, timestamps=dict.fromkeys(row, now), time=now) for row in rows]
+        # Kept once the step's events compose, since the descriptor is sent with them.
+        self._compose_event = compose_event
+        self._fields = fields
         documents.extend(("event", event) for event in events)
         self._emit(*documents)
 

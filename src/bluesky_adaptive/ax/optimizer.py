@@ -1,23 +1,90 @@
 """An optimizer protocol implementation for Ax."""
 
-from collections.abc import Mapping, Sequence
-from typing import Any
+import math
+import time
+from collections.abc import Hashable, Mapping, Sequence
+from typing import Any, Literal, cast
 
 from ax import ChoiceParameterConfig, Client, RangeParameterConfig, TOutcome, TParameterization
 from ax.core import MultiObjectiveOptimizationConfig
-from ax.core.parameter import ChoiceParameter, RangeParameter
+from ax.core.parameter import ChoiceParameter, Parameter, ParameterType, RangeParameter
+from ax.core.parameter_constraint import ParameterConstraint
 from ax.core.trial_status import TrialStatus
 from ax.core.types import TParamValue
 from ax.global_stopping.strategies.base import BaseGlobalStoppingStrategy
+from bluesky.protocols import Configurable, Reading
+from event_model import DataKey
 
-from ..protocols import ID_KEY, CanRegisterSuggestions, Checkpointable, Optimizer, SupportsStoppingCriteria, TrialFaultAware
+from ..protocols import (
+    ID_KEY,
+    CanRegisterSuggestions,
+    Checkpointable,
+    Optimizer,
+    StoresPoints,
+    SupportsStoppingCriteria,
+    TrialFaultAware,
+)
+
+_SOURCE = "ax"
+_SEM_SUFFIX = "_sem"
+_NUMERIC_DTYPES: dict[ParameterType, tuple[Literal["boolean", "integer", "number"], str]] = {
+    ParameterType.BOOL: ("boolean", "|b1"),
+    ParameterType.INT: ("integer", "<i8"),
+    ParameterType.FLOAT: ("number", "<f8"),
+}
 
 
-class AxOptimizer(Optimizer, Checkpointable, CanRegisterSuggestions, TrialFaultAware, SupportsStoppingCriteria):
+def _parameter_data_key(parameter: Parameter) -> DataKey:
+    """Return the data key of a parameter, with a range's bounds as control limits and a string choice's choices."""
+    if parameter.parameter_type is ParameterType.STRING:
+        data_key = DataKey(source=_SOURCE, dtype="string", shape=[])
+        if isinstance(parameter, ChoiceParameter):
+            choices = [str(value) for value in parameter.values]
+            data_key["choices"] = choices
+            data_key["dtype_numpy"] = f"<U{max(map(len, choices))}"
+        return data_key
+    dtype, dtype_numpy = _NUMERIC_DTYPES[parameter.parameter_type]
+    data_key = DataKey(source=_SOURCE, dtype=dtype, shape=[], dtype_numpy=dtype_numpy)
+    if isinstance(parameter, RangeParameter):
+        data_key["limits"] = {"control": {"low": parameter.lower, "high": parameter.upper}}
+    return data_key
+
+
+def _configuration_data_key(value: str | list[str]) -> DataKey:
+    """Return the data key of a configuration value: a string or a list of strings."""
+    if isinstance(value, str):
+        return DataKey(source=_SOURCE, dtype="string", shape=[], dtype_numpy=f"<U{len(value)}")
+    return DataKey(source=_SOURCE, dtype="array", shape=[len(value)], dtype_numpy=f"<U{max(map(len, value), default=0)}")
+
+
+def _parameter_constraint_expression(constraint: ParameterConstraint) -> str:
+    """Return a parameter constraint in the string form that ``parameter_constraints`` accepts."""
+    terms = " + ".join(f"{weight}*{name}" for name, weight in constraint.constraint_dict.items())
+    return f"{terms} {'==' if constraint.is_equality else '<='} {constraint.bound}"
+
+
+class AxOptimizer(
+    Optimizer,
+    Checkpointable,
+    CanRegisterSuggestions,
+    TrialFaultAware,
+    SupportsStoppingCriteria,
+    StoresPoints,
+    Configurable,
+):
     """
     An optimizer that uses Ax as the backend for optimization and experiment tracking.
 
     This is the built-in implementation of the :class:`bluesky_adaptive.protocols.Optimizer` protocol.
+
+    As :class:`bluesky_adaptive.protocols.StoresPoints`, it reports ingested points as Ax stored them: their
+    parameters, and for each metric ``m`` of the experiment its mean ``m`` and standard error ``m_sem``, NaN when
+    the evaluation gave none. Optimization runs record the metrics that the experiment has once their first step
+    is ingested. Ax adds an outcome that is not one of its metrics as a tracking metric when it is ingested, so
+    one that first appears in a later step is recorded from the next run on; configure it beforehand, for example
+    with ``ax_client.configure_tracking_metrics``, to record it in every run. As a
+    :class:`bluesky.protocols.Configurable`, it reports the objective, outcome constraints, and parameter
+    constraints.
 
     Parameters
     ----------
@@ -126,6 +193,129 @@ class AxOptimizer(Optimizer, Checkpointable, CanRegisterSuggestions, TrialFaultA
     def ax_client(self) -> Client:
         """The underlying Ax ``Client`` used for experiment management."""
         return self._client
+
+    def describe_points(self) -> dict[str, DataKey]:
+        """
+        Describe the fields that :meth:`get_points` reports: each parameter, and each metric's mean and standard error.
+
+        A metric ``m`` is reported as ``m``, its mean, and ``m_sem``, its standard error. Range parameters carry
+        their bounds as control limits, and string choice parameters their choices.
+
+        Returns
+        -------
+        dict[str, DataKey]
+            The data key of each field.
+
+        Raises
+        ------
+        ValueError
+            If a metric's field has the name of another field, as for metrics named ``"y"`` and ``"y_sem"``.
+        """
+        experiment = self._client._experiment
+        data_keys = {name: _parameter_data_key(parameter) for name, parameter in experiment.search_space.parameters.items()}
+        for metric in experiment.metrics:
+            for field in (metric, f"{metric}{_SEM_SUFFIX}"):
+                if field in data_keys:
+                    raise ValueError(
+                        f"Metric {metric!r} is reported as the field {field!r}, which is also the name of a parameter "
+                        "or of another metric's field."
+                    )
+                data_keys[field] = DataKey(source=_SOURCE, dtype="number", shape=[], dtype_numpy="<f8")
+        return data_keys
+
+    def get_points(self, ids: Sequence[Hashable]) -> list[tuple[Hashable, dict[str, TParamValue], dict[str, float]]]:
+        """
+        Get the parameters and outcomes that Ax stored for ingested points.
+
+        The outcomes hold each metric's mean ``m`` and standard error ``m_sem``, NaN for a metric without data for
+        the point or without a standard error.
+
+        Parameters
+        ----------
+        ids : Sequence[Hashable]
+            The ``"_id"`` of each point: a trial index, or ``"baseline"`` for the baseline trial.
+
+        Returns
+        -------
+        list[tuple[Hashable, dict[str, TParamValue], dict[str, float]]]
+            For each ID, in order, a tuple of the ID, the trial's parameters, and its outcomes.
+
+        Raises
+        ------
+        KeyError
+            If an ID is not a trial of the experiment, or is ``"baseline"`` and no baseline was ingested.
+        """
+        experiment = self._client._experiment
+        trial_indices = [self._trial_index(point_id) for point_id in ids]
+        data = experiment.lookup_data(trial_indices=trial_indices).df
+        observed = {
+            (trial_index, metric): (mean, sem)
+            for trial_index, metric, mean, sem in zip(
+                data["trial_index"], data["metric_name"], data["mean"], data["sem"], strict=True
+            )
+        }
+        points: list[tuple[Hashable, dict[str, TParamValue], dict[str, float]]] = []
+        for point_id, trial_index in zip(ids, trial_indices, strict=True):
+            outcomes: dict[str, float] = {}
+            for metric in experiment.metrics:
+                mean, sem = observed.get((trial_index, metric), (math.nan, math.nan))
+                outcomes[metric] = float(mean)
+                outcomes[f"{metric}{_SEM_SUFFIX}"] = float(sem)
+            points.append((point_id, dict(experiment.trials[trial_index].arms[0].parameters), outcomes))
+        return points
+
+    def _trial_index(self, point_id: Hashable) -> int:
+        """Return the index of the trial that :meth:`ingest` completed for a point's ``"_id"``."""
+        if point_id != "baseline":
+            return cast(int, point_id)
+        experiment = self._client._experiment
+        # attach_baseline makes the baseline trial's arm the status quo, which Ax then keeps for the experiment.
+        status_quo = experiment.status_quo
+        if status_quo is None:
+            raise KeyError("No baseline has been ingested.")
+        return next(
+            index for index, trial in experiment.trials.items() if trial.arms and trial.arms[0].name == status_quo.name
+        )
+
+    def describe_configuration(self) -> dict[str, DataKey]:
+        """
+        Describe the fields that :meth:`read_configuration` reports.
+
+        Returns
+        -------
+        dict[str, DataKey]
+            The data key of each configuration field.
+        """
+        return {key: _configuration_data_key(value) for key, value in self._configuration().items()}
+
+    def read_configuration(self) -> dict[str, Reading]:
+        """
+        Read the objective, the outcome constraints, and the parameter constraints, as Ax expressions.
+
+        The outcome constraints include the objective thresholds of a multi-objective optimization.
+
+        Returns
+        -------
+        dict[str, Reading]
+            The ``"objective"``, ``"outcome_constraints"``, and ``"parameter_constraints"`` readings.
+        """
+        timestamp = time.time()
+        return {key: Reading(value=value, timestamp=timestamp) for key, value in self._configuration().items()}
+
+    def _configuration(self) -> dict[str, str | list[str]]:
+        """Return the objective, outcome constraints, and parameter constraints as Ax expressions."""
+        experiment = self._client._experiment
+        optimization_config = experiment.optimization_config
+        if optimization_config is None:
+            raise RuntimeError("The Ax experiment has no optimization config.")
+        outcome_constraints = [*optimization_config.outcome_constraints, *optimization_config.objective_thresholds]
+        return {
+            "objective": optimization_config.objective.expression,
+            "outcome_constraints": [constraint.expression for constraint in outcome_constraints],
+            "parameter_constraints": [
+                _parameter_constraint_expression(constraint) for constraint in experiment.search_space.parameter_constraints
+            ],
+        }
 
     @property
     def fixed_parameters(self) -> dict[str, Any] | None:
