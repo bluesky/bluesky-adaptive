@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Protocols &#8212; Bluesky Adaptive 1.0.2.dev33 documentation</title>
+    <title>Protocols &#8212; Bluesky Adaptive 1.0.2.dev34 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=b67b7845"></script>
+    <script src="../_static/documentation_options.js?v=7df2e888"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -65,7 +65,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev33" />
+  <meta name="docsearch:version" content="1.0.2.dev34" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -563,8 +563,9 @@ we do not want to require <cite>HasHints</cite> on the movable.</p>
 <p>This protocol defines how to acquire data from the beamline. Most users will use
 the default <a class="reference internal" href="plans.html#bluesky_adaptive.plans.default_acquire" title="bluesky_adaptive.plans.default_acquire"><code class="xref py py-func docutils literal notranslate"><span class="pre">bluesky_adaptive.plans.default_acquire()</span></code></a> plan, which performs a list scan
 in its own Bluesky run, or <a class="reference internal" href="plan_stubs.html#bluesky_adaptive.plan_stubs.list_scan_in_run" title="bluesky_adaptive.plan_stubs.list_scan_in_run"><code class="xref py py-func docutils literal notranslate"><span class="pre">bluesky_adaptive.plan_stubs.list_scan_in_run()</span></code></a>, which performs
-a list scan inside an already-open optimization run. Custom implementations are only
-needed for specialized acquisition strategies (e.g., fly scans, complex detector configurations).</p>
+a list scan inside the already-open run of <a class="reference internal" href="plans.html#bluesky_adaptive.plans.optimize_in_run" title="bluesky_adaptive.plans.optimize_in_run"><code class="xref py py-func docutils literal notranslate"><span class="pre">bluesky_adaptive.plans.optimize_in_run()</span></code></a>. Custom
+implementations are only needed for specialized acquisition strategies (e.g., fly scans, complex detector
+configurations).</p>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <dl class="simple">

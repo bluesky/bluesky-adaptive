@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Plans &#8212; Bluesky Adaptive 1.0.2.dev33 documentation</title>
+    <title>Plans &#8212; Bluesky Adaptive 1.0.2.dev34 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=b67b7845"></script>
+    <script src="../_static/documentation_options.js?v=7df2e888"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -65,7 +65,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev33" />
+  <meta name="docsearch:version" content="1.0.2.dev34" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -571,8 +571,8 @@ will not be saved. Optimizer must implement the
 
 <dl class="py function">
 <dt class="sig sig-object py" id="bluesky_adaptive.plans.optimize_in_run">
-<span class="sig-prename descclassname"><span class="pre">bluesky_adaptive.plans.</span></span><span class="sig-name descname"><span class="pre">optimize_in_run</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">optimization_problem</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">iterations</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_points</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">checkpoint_interval</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">readable_cache</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">acquisition_plan_kwargs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/bluesky_adaptive/plans.html#optimize_in_run"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bluesky_adaptive.plans.optimize_in_run" title="Link to this definition">#</a></dt>
-<dd><p>Solve an optimization problem by evaluating acquisition documents inside one run.</p>
+<span class="sig-prename descclassname"><span class="pre">bluesky_adaptive.plans.</span></span><span class="sig-name descname"><span class="pre">optimize_in_run</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">optimization_problem</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">iterations</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_points</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">checkpoint_interval</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">callbacks</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">metadata</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">acquisition_plan_kwargs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/bluesky_adaptive/plans.html#optimize_in_run"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bluesky_adaptive.plans.optimize_in_run" title="Link to this definition">#</a></dt>
+<dd><p>Solve an optimization problem by acquiring every suggestion inside one Bluesky run.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <p>This plan is <strong>experimental</strong>. Its API is not yet stable and may change in
@@ -591,8 +591,9 @@ future releases without a deprecation period.</p>
 will not be saved. Optimizer must implement the
 <a class="reference internal" href="protocols.html#bluesky_adaptive.protocols.Checkpointable" title="bluesky_adaptive.protocols.Checkpointable"><code class="xref py py-class docutils literal notranslate"><span class="pre">bluesky_adaptive.protocols.Checkpointable</span></code></a> protocol.</p>
 </dd>
-<dt><strong>readable_cache: dict[str, InferredReadable] | None = None</strong></dt><dd><p>Cache of readable objects to store the suggestions and outcomes as optimization events.
-If None, a new cache will be created.</p>
+<dt><strong>callbacks</strong><span class="classifier">Iterable[DocumentCallback], optional</span></dt><dd><p>Callbacks that receive the optimization run’s documents.</p>
+</dd>
+<dt><strong>metadata</strong><span class="classifier">Mapping[str, Any] | None, optional</span></dt><dd><p>Extra start document metadata for the optimization run. Keys the plan records take precedence.</p>
 </dd>
 <dt><strong>acquisition_plan_kwargs</strong><span class="classifier">Mapping[str, Any] | None, optional</span></dt><dd><p>Keyword arguments passed to the acquisition plan on every acquisition of this call.</p>
 </dd>

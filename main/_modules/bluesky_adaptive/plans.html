@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>bluesky_adaptive.plans &#8212; Bluesky Adaptive 1.0.2.dev33 documentation</title>
+    <title>bluesky_adaptive.plans &#8212; Bluesky Adaptive 1.0.2.dev34 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=b67b7845"></script>
+    <script src="../../_static/documentation_options.js?v=7df2e888"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -420,7 +420,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev33" />
+  <meta name="docsearch:version" content="1.0.2.dev34" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -850,14 +850,15 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">itertools</span><span class="w"> </span><span class="kn">import</span> <span class="n">count</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">cast</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">bluesky.plan_stubs</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">bps</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">bluesky.plans</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">bp</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">bluesky.preprocessors</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">bpp</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">bluesky.protocols</span><span class="w"> </span><span class="kn">import</span> <span class="n">Readable</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">bluesky.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">Msg</span><span class="p">,</span> <span class="n">MsgGenerator</span><span class="p">,</span> <span class="n">plan</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">bluesky.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">Msg</span><span class="p">,</span> <span class="n">MsgGenerator</span><span class="p">,</span> <span class="n">RequestAbort</span><span class="p">,</span> <span class="n">RequestStop</span><span class="p">,</span> <span class="n">plan</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">._compat</span><span class="w"> </span><span class="kn">import</span> <span class="n">call_in_thread</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._records</span><span class="w"> </span><span class="kn">import</span> <span class="n">RunRecorder</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.plan_stubs</span><span class="w"> </span><span class="kn">import</span> <span class="n">list_scan_in_run</span><span class="p">,</span> <span class="n">read_step</span><span class="p">,</span> <span class="n">seq_read</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.plan_stubs</span><span class="w"> </span><span class="kn">import</span> <span class="n">list_scan_in_run</span><span class="p">,</span> <span class="n">seq_read</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.protocols</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ID_KEY</span><span class="p">,</span>
     <span class="n">AcquisitionPlan</span><span class="p">,</span>
@@ -871,7 +872,6 @@ window.runMermaid = runMermaid;</script>
     <span class="n">TUid</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.utils</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">InferredReadable</span><span class="p">,</span>
     <span class="n">_maybe_checkpoint</span><span class="p">,</span>
     <span class="n">_reject_child_run_messages</span><span class="p">,</span>
     <span class="n">_unpack_for_list_scan</span><span class="p">,</span>
@@ -885,9 +885,10 @@ window.runMermaid = runMermaid;</script>
 
 <span class="n">_DEFAULT_ACQUIRE_RUN_KEY</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"default_acquire"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"default_acquire"</span>
 <span class="n">OPTIMIZE_IN_RUN_KEY</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"optimize_in_run"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"optimize_in_run"</span>
-<span class="n">OPTIMIZE_IN_RUN_TRACKING_STREAM</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"optimization"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"optimization"</span>
 <span class="c1"># Key under ``start["bluesky-adaptive"]`` of the suggestion IDs in scan order.</span>
 <span class="n">ACQUISITION_ORDER_KEY</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"acquisition_order"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"acquisition_order"</span>
+<span class="c1"># Key under the optimization run's ``start["bluesky-adaptive"]`` of the UID of the run ``optimize_in_run`` acquires in.</span>
+<span class="n">ACQUISITION_RUN_UID_KEY</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"acquisition_run_uid"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"acquisition_run_uid"</span>
 
 
 <div class="viewcode-block" id="default_acquire">
@@ -1107,6 +1108,14 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_close_run_for</span><span class="p">(</span><span class="n">error</span><span class="p">:</span> <span class="ne">Exception</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MsgGenerator</span><span class="p">[</span><span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Close the open run with the exit status that :func:`bluesky.preprocessors.run_wrapper` gives ``error``."""</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="n">RequestStop</span> <span class="o">|</span> <span class="n">RequestAbort</span><span class="p">):</span>
+        <span class="k">yield from</span> <span class="n">bps</span><span class="o">.</span><span class="n">close_run</span><span class="p">(</span><span class="n">exit_status</span><span class="o">=</span><span class="n">error</span><span class="o">.</span><span class="n">exit_status</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">yield from</span> <span class="n">bps</span><span class="o">.</span><span class="n">close_run</span><span class="p">(</span><span class="n">exit_status</span><span class="o">=</span><span class="s2">"fail"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">))</span>
+
+
 <div class="viewcode-block" id="optimize_in_run">
 <a class="viewcode-back" href="../../reference/plans.html#bluesky_adaptive.plans.optimize_in_run">[docs]</a>
 <span class="nd">@plan</span>
@@ -1115,11 +1124,12 @@ window.runMermaid = runMermaid;</script>
     <span class="n">iterations</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
     <span class="n">n_points</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
     <span class="n">checkpoint_interval</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">readable_cache</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">InferredReadable</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
+    <span class="n">callbacks</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">DocumentCallback</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="n">metadata</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">acquisition_plan_kwargs</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MsgGenerator</span><span class="p">[</span><span class="kc">None</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Solve an optimization problem by evaluating acquisition documents inside one run.</span>
+<span class="w">    </span><span class="sd">"""Solve an optimization problem by acquiring every suggestion inside one Bluesky run.</span>
 
 <span class="sd">    .. warning::</span>
 
@@ -1138,24 +1148,20 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        The number of iterations between optimizer checkpoints. If None, checkpoints</span>
 <span class="sd">        will not be saved. Optimizer must implement the</span>
 <span class="sd">        :class:`bluesky_adaptive.protocols.Checkpointable` protocol.</span>
-<span class="sd">    readable_cache: dict[str, InferredReadable] | None = None</span>
-<span class="sd">        Cache of readable objects to store the suggestions and outcomes as optimization events.</span>
-<span class="sd">        If None, a new cache will be created.</span>
+<span class="sd">    callbacks : Iterable[DocumentCallback], optional</span>
+<span class="sd">        Callbacks that receive the optimization run's documents.</span>
+<span class="sd">    metadata : Mapping[str, Any] | None, optional</span>
+<span class="sd">        Extra start document metadata for the optimization run. Keys the plan records take precedence.</span>
 <span class="sd">    acquisition_plan_kwargs : Mapping[str, Any] | None, optional</span>
 <span class="sd">        Keyword arguments passed to the acquisition plan on every acquisition of this call.</span>
 <span class="sd">    """</span>
-    <span class="n">_md</span> <span class="o">=</span> <span class="n">collect_optimization_metadata</span><span class="p">(</span><span class="n">optimization_problem</span><span class="p">,</span> <span class="s2">"optimize_in_run"</span><span class="p">)</span>
-    <span class="n">_md</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
-        <span class="p">{</span>
-            <span class="s2">"plan_name"</span><span class="p">:</span> <span class="s2">"optimize_in_run"</span><span class="p">,</span>
-            <span class="s2">"iterations"</span><span class="p">:</span> <span class="n">iterations</span><span class="p">,</span>
-            <span class="s2">"n_points"</span><span class="p">:</span> <span class="n">n_points</span><span class="p">,</span>
-            <span class="s2">"checkpoint_interval"</span><span class="p">:</span> <span class="n">checkpoint_interval</span><span class="p">,</span>
-            <span class="s2">"run_key"</span><span class="p">:</span> <span class="n">OPTIMIZE_IN_RUN_KEY</span><span class="p">,</span>
-            <span class="s2">"optimization_stream"</span><span class="p">:</span> <span class="n">OPTIMIZE_IN_RUN_TRACKING_STREAM</span><span class="p">,</span>
-        <span class="p">}</span>
-    <span class="p">)</span>
-    <span class="n">readable_cache</span> <span class="o">=</span> <span class="n">readable_cache</span> <span class="ow">or</span> <span class="p">{}</span>
+    <span class="n">optimization_md</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="o">**</span><span class="n">collect_optimization_metadata</span><span class="p">(</span><span class="n">optimization_problem</span><span class="p">,</span> <span class="s2">"optimize_in_run"</span><span class="p">),</span>
+        <span class="s2">"plan_name"</span><span class="p">:</span> <span class="s2">"optimize_in_run"</span><span class="p">,</span>
+        <span class="s2">"iterations"</span><span class="p">:</span> <span class="n">iterations</span><span class="p">,</span>
+        <span class="s2">"n_points"</span><span class="p">:</span> <span class="n">n_points</span><span class="p">,</span>
+        <span class="s2">"checkpoint_interval"</span><span class="p">:</span> <span class="n">checkpoint_interval</span><span class="p">,</span>
+    <span class="p">}</span>
     <span class="n">plan_kwargs</span> <span class="o">=</span> <span class="n">acquisition_plan_kwargs</span> <span class="ow">or</span> <span class="p">{}</span>
 
     <span class="n">optimizer</span> <span class="o">=</span> <span class="n">optimization_problem</span><span class="o">.</span><span class="n">optimizer</span>
@@ -1166,43 +1172,63 @@ window.runMermaid = runMermaid;</script>
         <span class="k">else</span> <span class="n">optimization_problem</span><span class="o">.</span><span class="n">acquisition_plan</span>
     <span class="p">)</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_optimize</span><span class="p">(</span><span class="n">acquisition_run_uid</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MsgGenerator</span><span class="p">[</span><span class="kc">None</span><span class="p">]:</span>
+        <span class="n">recorder</span> <span class="o">=</span> <span class="n">RunRecorder</span><span class="p">(</span>
+            <span class="n">callbacks</span><span class="o">=</span><span class="n">callbacks</span><span class="p">,</span>
+            <span class="n">metadata</span><span class="o">=</span><span class="p">{</span>
+                <span class="o">**</span><span class="p">(</span><span class="n">metadata</span> <span class="ow">or</span> <span class="p">{}),</span>
+                <span class="o">**</span><span class="n">optimization_md</span><span class="p">,</span>
+                <span class="s2">"bluesky-adaptive"</span><span class="p">:</span> <span class="p">{</span>
+                    <span class="o">**</span><span class="n">optimization_md</span><span class="p">[</span><span class="s2">"bluesky-adaptive"</span><span class="p">],</span>
+                    <span class="n">ACQUISITION_RUN_UID_KEY</span><span class="p">:</span> <span class="n">acquisition_run_uid</span><span class="p">,</span>
+                <span class="p">},</span>
+            <span class="p">},</span>
+        <span class="p">)</span>
+        <span class="n">iteration</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">suggestions</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">iteration</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">iterations</span><span class="p">):</span>
+                <span class="n">suggestions</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># a failing suggest() must not report the previous iteration's IDs</span>
+                <span class="n">suggestions</span> <span class="o">=</span> <span class="k">yield from</span> <span class="n">call_in_thread</span><span class="p">(</span><span class="n">optimizer</span><span class="o">.</span><span class="n">suggest</span><span class="p">,</span> <span class="n">n_points</span><span class="p">)</span>
+                <span class="n">_validate_suggestions</span><span class="p">(</span><span class="n">suggestions</span><span class="p">)</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">uid</span> <span class="o">=</span> <span class="k">yield from</span> <span class="n">_reject_child_run_messages</span><span class="p">(</span>
+                        <span class="n">acquisition_plan</span><span class="p">(</span><span class="n">suggestions</span><span class="p">,</span> <span class="n">actuators</span><span class="p">,</span> <span class="n">optimization_problem</span><span class="o">.</span><span class="n">sensors</span><span class="p">,</span> <span class="o">**</span><span class="n">plan_kwargs</span><span class="p">)</span>
+                    <span class="p">)</span>
+                    <span class="n">outcomes</span> <span class="o">=</span> <span class="k">yield from</span> <span class="n">call_in_thread</span><span class="p">(</span><span class="n">optimization_problem</span><span class="o">.</span><span class="n">evaluation_function</span><span class="p">,</span> <span class="n">uid</span><span class="p">,</span> <span class="n">suggestions</span><span class="p">)</span>
+                    <span class="n">_validate_outcomes</span><span class="p">(</span><span class="n">outcomes</span><span class="p">,</span> <span class="n">suggestions</span><span class="p">)</span>
+                <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">optimizer</span><span class="p">,</span> <span class="n">TrialFaultAware</span><span class="p">):</span>
+                        <span class="c1"># TODO: Is it possible to be more fine-grained than this?</span>
+                        <span class="c1"># Some suggestions may have been acquired/evaluated without issue.</span>
+                        <span class="n">optimizer</span><span class="o">.</span><span class="n">register_failures</span><span class="p">(</span><span class="n">suggestions</span><span class="p">)</span>
+                    <span class="k">raise</span>
+
+                <span class="k">yield from</span> <span class="n">call_in_thread</span><span class="p">(</span><span class="n">optimizer</span><span class="o">.</span><span class="n">ingest</span><span class="p">,</span> <span class="n">outcomes</span><span class="p">)</span>
+                <span class="c1"># Recorded after ingesting, so that a failing callback cannot cost the optimizer an evaluated step.</span>
+                <span class="n">recorder</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">iteration</span><span class="p">,</span> <span class="n">uid</span><span class="p">,</span> <span class="n">suggestions</span><span class="p">,</span> <span class="n">outcomes</span><span class="p">)</span>
+
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">optimizer</span><span class="p">,</span> <span class="n">SupportsStoppingCriteria</span><span class="p">):</span>
+                    <span class="n">stop_now</span><span class="p">,</span> <span class="n">stop_reason</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">should_stop</span><span class="p">()</span>
+                    <span class="k">if</span> <span class="n">stop_now</span><span class="p">:</span>
+                        <span class="n">reason</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Stopping criterion met at iteration </span><span class="si">{</span><span class="n">iteration</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">stop_reason</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'No reason provided'</span><span class="si">}</span><span class="s2">"</span>
+                        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">reason</span><span class="p">)</span>
+                        <span class="n">recorder</span><span class="o">.</span><span class="n">stop</span><span class="p">(</span><span class="s2">"success"</span><span class="p">,</span> <span class="n">reason</span><span class="p">)</span>
+                        <span class="k">return</span>
+
+                <span class="n">_maybe_checkpoint</span><span class="p">(</span><span class="n">optimizer</span><span class="p">,</span> <span class="n">checkpoint_interval</span><span class="p">,</span> <span class="n">iteration</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">BaseException</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="n">recorder</span><span class="o">.</span><span class="n">stop_for</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="n">iteration</span><span class="p">,</span> <span class="n">suggestions</span><span class="p">)</span>
+            <span class="k">raise</span>
+        <span class="n">recorder</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span>
+
     <span class="nd">@bpp</span><span class="o">.</span><span class="n">set_run_key_decorator</span><span class="p">(</span><span class="n">OPTIMIZE_IN_RUN_KEY</span><span class="p">)</span>
-    <span class="nd">@bpp</span><span class="o">.</span><span class="n">run_decorator</span><span class="p">(</span><span class="n">md</span><span class="o">=</span><span class="n">_md</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_optimize_in_run</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">MsgGenerator</span><span class="p">[</span><span class="kc">None</span><span class="p">]:</span>
-        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">iterations</span><span class="p">):</span>
-            <span class="n">suggestions</span> <span class="o">=</span> <span class="k">yield from</span> <span class="n">call_in_thread</span><span class="p">(</span><span class="n">optimizer</span><span class="o">.</span><span class="n">suggest</span><span class="p">,</span> <span class="n">n_points</span><span class="p">)</span>
-            <span class="n">_validate_suggestions</span><span class="p">(</span><span class="n">suggestions</span><span class="p">)</span>
-            <span class="k">try</span><span class="p">:</span>
-                <span class="n">uid</span> <span class="o">=</span> <span class="k">yield from</span> <span class="n">_reject_child_run_messages</span><span class="p">(</span>
-                    <span class="n">acquisition_plan</span><span class="p">(</span><span class="n">suggestions</span><span class="p">,</span> <span class="n">actuators</span><span class="p">,</span> <span class="n">optimization_problem</span><span class="o">.</span><span class="n">sensors</span><span class="p">,</span> <span class="o">**</span><span class="n">plan_kwargs</span><span class="p">)</span>
-                <span class="p">)</span>
-                <span class="n">outcomes</span> <span class="o">=</span> <span class="k">yield from</span> <span class="n">call_in_thread</span><span class="p">(</span><span class="n">optimization_problem</span><span class="o">.</span><span class="n">evaluation_function</span><span class="p">,</span> <span class="n">uid</span><span class="p">,</span> <span class="n">suggestions</span><span class="p">)</span>
-                <span class="n">_validate_outcomes</span><span class="p">(</span><span class="n">outcomes</span><span class="p">,</span> <span class="n">suggestions</span><span class="p">)</span>
-            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">optimizer</span><span class="p">,</span> <span class="n">TrialFaultAware</span><span class="p">):</span>
-                    <span class="c1"># TODO: Is it possible to be more fine-grained than this?</span>
-                    <span class="c1"># Some suggestions may have been acquired/evaluated without issue.</span>
-                    <span class="n">optimizer</span><span class="o">.</span><span class="n">register_failures</span><span class="p">(</span><span class="n">suggestions</span><span class="p">)</span>
-                <span class="k">raise</span>
-
-            <span class="k">yield from</span> <span class="n">call_in_thread</span><span class="p">(</span><span class="n">optimizer</span><span class="o">.</span><span class="n">ingest</span><span class="p">,</span> <span class="n">outcomes</span><span class="p">)</span>
-            <span class="k">yield from</span> <span class="n">read_step</span><span class="p">(</span>
-                <span class="n">uid</span><span class="p">,</span>
-                <span class="n">suggestions</span><span class="p">,</span>
-                <span class="n">outcomes</span><span class="p">,</span>
-                <span class="n">iteration</span><span class="o">=</span><span class="n">i</span><span class="p">,</span>
-                <span class="n">readable_cache</span><span class="o">=</span><span class="n">readable_cache</span><span class="p">,</span>
-                <span class="n">stream_name</span><span class="o">=</span><span class="n">OPTIMIZE_IN_RUN_TRACKING_STREAM</span><span class="p">,</span>
-            <span class="p">)</span>
-
-            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">optimizer</span><span class="p">,</span> <span class="n">SupportsStoppingCriteria</span><span class="p">):</span>
-                <span class="n">stop_now</span><span class="p">,</span> <span class="n">stop_reason</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">should_stop</span><span class="p">()</span>
-                <span class="k">if</span> <span class="n">stop_now</span><span class="p">:</span>
-                    <span class="n">reason</span> <span class="o">=</span> <span class="n">stop_reason</span> <span class="k">if</span> <span class="n">stop_reason</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"No reason provided"</span>
-                    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Global stopping triggered at iteration </span><span class="si">{</span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-                    <span class="k">return</span>
-
-            <span class="n">_maybe_checkpoint</span><span class="p">(</span><span class="n">optimizer</span><span class="p">,</span> <span class="n">checkpoint_interval</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span>
+        <span class="c1"># Not run_wrapper: the wrapped plan could not see the run UID, which the optimization run records.</span>
+        <span class="n">acquisition_run_uid</span> <span class="o">=</span> <span class="k">yield from</span> <span class="n">bps</span><span class="o">.</span><span class="n">open_run</span><span class="p">({</span><span class="s2">"plan_name"</span><span class="p">:</span> <span class="s2">"optimize_in_run"</span><span class="p">,</span> <span class="s2">"run_key"</span><span class="p">:</span> <span class="n">OPTIMIZE_IN_RUN_KEY</span><span class="p">})</span>
+        <span class="k">yield from</span> <span class="n">bpp</span><span class="o">.</span><span class="n">contingency_wrapper</span><span class="p">(</span>
+            <span class="n">_optimize</span><span class="p">(</span><span class="n">acquisition_run_uid</span><span class="p">),</span> <span class="n">except_plan</span><span class="o">=</span><span class="n">_close_run_for</span><span class="p">,</span> <span class="n">else_plan</span><span class="o">=</span><span class="n">bps</span><span class="o">.</span><span class="n">close_run</span>
+        <span class="p">)</span>
 
     <span class="k">return</span> <span class="p">(</span><span class="k">yield from</span> <span class="n">_optimize_in_run</span><span class="p">())</span></div>
 

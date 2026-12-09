@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Release History &#8212; Bluesky Adaptive 1.0.2.dev33 documentation</title>
+    <title>Release History &#8212; Bluesky Adaptive 1.0.2.dev34 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=b67b7845"></script>
+    <script src="_static/documentation_options.js?v=7df2e888"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -64,7 +64,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev33" />
+  <meta name="docsearch:version" content="1.0.2.dev34" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -526,16 +526,22 @@ open an outer RunEngine run, so callbacks subscribed with <code class="docutils 
 <code class="docutils literal notranslate"><span class="pre">RE(agent.optimize())</span></code> returns only acquisition run UIDs. To store optimization runs in Tiled, also subscribe
 the <code class="docutils literal notranslate"><span class="pre">TiledWriter</span></code> to the agent; find them by <code class="docutils literal notranslate"><span class="pre">start[&quot;bluesky-adaptive&quot;][&quot;optimization_uid&quot;]</span></code>
 (<a class="reference external" href="https://github.com/bluesky/bluesky-adaptive/issues/82">#82</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">optimize_in_run</span></code> sends an optimization run to the callbacks passed in the new <code class="docutils literal notranslate"><span class="pre">callbacks</span></code> argument instead of
+writing an <code class="docutils literal notranslate"><span class="pre">optimization</span></code> stream into its RunEngine run, whose start document no longer has
+<code class="docutils literal notranslate"><span class="pre">optimization_stream</span></code>. The optimization run’s start document records the RunEngine run’s UID as
+<code class="docutils literal notranslate"><span class="pre">start[&quot;bluesky-adaptive&quot;][&quot;acquisition_run_uid&quot;]</span></code>. The RunEngine run holds only the acquired data, and its start
+document records only <code class="docutils literal notranslate"><span class="pre">plan_name</span></code> and <code class="docutils literal notranslate"><span class="pre">run_key</span></code>, so that a search for the <code class="docutils literal notranslate"><span class="pre">optimization_uid</span></code> finds only the
+optimization run.</p></li>
 <li><p>Optimization-run events name their bookkeeping fields <code class="docutils literal notranslate"><span class="pre">adaptive_suggestion_id</span></code> (a string),
 <code class="docutils literal notranslate"><span class="pre">adaptive_iteration</span></code>, and <code class="docutils literal notranslate"><span class="pre">adaptive_acquisition_uid</span></code> instead of <code class="docutils literal notranslate"><span class="pre">suggestion_ids</span></code>, <code class="docutils literal notranslate"><span class="pre">iteration</span></code>, and
 <code class="docutils literal notranslate"><span class="pre">acquisition_uid</span></code>. Acquisition UIDs that are not strings, including tuples and arrays, are stored as their
 <code class="docutils literal notranslate"><span class="pre">repr</span></code>. The descriptor’s <code class="docutils literal notranslate"><span class="pre">object_keys</span></code> name the parameter (<code class="docutils literal notranslate"><span class="pre">&quot;parameters&quot;</span></code>) and outcome (<code class="docutils literal notranslate"><span class="pre">&quot;outcomes&quot;</span></code>)
 fields instead of <code class="docutils literal notranslate"><span class="pre">DataKey</span></code> <code class="docutils literal notranslate"><span class="pre">source</span></code> values. Parameter and outcome names must not start with <code class="docutils literal notranslate"><span class="pre">adaptive_</span></code>,
-and a parameter and an outcome must not share a name. The <code class="docutils literal notranslate"><span class="pre">optimization</span></code> stream of <code class="docutils literal notranslate"><span class="pre">optimize_in_run</span></code> is
-unchanged.</p></li>
-<li><p>Removed <code class="docutils literal notranslate"><span class="pre">OptimizationCallbackRouter</span></code>, <code class="docutils literal notranslate"><span class="pre">optimize_step</span></code> (use <code class="docutils literal notranslate"><span class="pre">optimize</span></code> with <code class="docutils literal notranslate"><span class="pre">iterations=1</span></code>), the
-<code class="docutils literal notranslate"><span class="pre">readable_cache</span></code> argument of <code class="docutils literal notranslate"><span class="pre">optimize</span></code> and <code class="docutils literal notranslate"><span class="pre">sample_suggestions</span></code>, and the <code class="docutils literal notranslate"><span class="pre">plans.OPTIMIZE_RUN_KEY</span></code> and
-<code class="docutils literal notranslate"><span class="pre">plans.SAMPLE_SUGGESTIONS_RUN_KEY</span></code> constants.</p></li>
+and a parameter and an outcome must not share a name.</p></li>
+<li><p>Removed <code class="docutils literal notranslate"><span class="pre">OptimizationCallbackRouter</span></code>, <code class="docutils literal notranslate"><span class="pre">optimize_step</span></code> (use <code class="docutils literal notranslate"><span class="pre">optimize</span></code> with <code class="docutils literal notranslate"><span class="pre">iterations=1</span></code>),
+<code class="docutils literal notranslate"><span class="pre">plan_stubs.read_step</span></code>, <code class="docutils literal notranslate"><span class="pre">utils.InferredReadable</span></code>, <code class="docutils literal notranslate"><span class="pre">utils.Source</span></code>, the <code class="docutils literal notranslate"><span class="pre">readable_cache</span></code> argument of
+<code class="docutils literal notranslate"><span class="pre">optimize</span></code>, <code class="docutils literal notranslate"><span class="pre">optimize_in_run</span></code>, and <code class="docutils literal notranslate"><span class="pre">sample_suggestions</span></code>, and the <code class="docutils literal notranslate"><span class="pre">plans.OPTIMIZE_RUN_KEY</span></code>,
+<code class="docutils literal notranslate"><span class="pre">plans.SAMPLE_SUGGESTIONS_RUN_KEY</span></code>, and <code class="docutils literal notranslate"><span class="pre">plans.OPTIMIZE_IN_RUN_TRACKING_STREAM</span></code> constants.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">optimize</span></code>, <code class="docutils literal notranslate"><span class="pre">optimize_in_run</span></code>, <code class="docutils literal notranslate"><span class="pre">sample_suggestions</span></code>, and <code class="docutils literal notranslate"><span class="pre">acquire_baseline</span></code> take the acquisition plan’s
 extra keyword arguments as a mapping in <code class="docutils literal notranslate"><span class="pre">acquisition_plan_kwargs</span></code> instead of as <code class="docutils literal notranslate"><span class="pre">**kwargs</span></code>. <code class="docutils literal notranslate"><span class="pre">Agent</span></code>’s
 <code class="docutils literal notranslate"><span class="pre">acquire_baseline</span></code>, <code class="docutils literal notranslate"><span class="pre">optimize</span></code>, and <code class="docutils literal notranslate"><span class="pre">sample_suggestions</span></code> and <code class="docutils literal notranslate"><span class="pre">Scipy.optimize</span></code> accept it too. Arguments that
@@ -601,8 +607,9 @@ a lock. <code class="docutils literal notranslate"><span class="pre">run_async()
 caller’s event loop. <code class="docutils literal notranslate"><span class="pre">run()</span></code> and <code class="docutils literal notranslate"><span class="pre">submit_suggestions()</span></code> still return a <code class="docutils literal notranslate"><span class="pre">concurrent.futures.Future</span></code> and run it
 on a shared background event loop; cancelling that future cancels the loop. Interpreter exit now waits for an
 in-flight evaluation to return (<a class="reference external" href="https://github.com/bluesky/bluesky-adaptive/issues/98">#98</a>).</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">optimize</span></code>, <code class="docutils literal notranslate"><span class="pre">sample_suggestions</span></code>, and <code class="docutils literal notranslate"><span class="pre">acquire_baseline</span></code> accept <code class="docutils literal notranslate"><span class="pre">metadata</span></code> for the optimization run’s start
-document, such as <code class="docutils literal notranslate"><span class="pre">tiled_access_tags</span></code>. <code class="docutils literal notranslate"><span class="pre">Agent</span></code> and <code class="docutils literal notranslate"><span class="pre">Scipy</span></code> accept it and expose it as <code class="docutils literal notranslate"><span class="pre">agent.metadata</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">optimize</span></code>, <code class="docutils literal notranslate"><span class="pre">optimize_in_run</span></code>, <code class="docutils literal notranslate"><span class="pre">sample_suggestions</span></code>, and <code class="docutils literal notranslate"><span class="pre">acquire_baseline</span></code> accept <code class="docutils literal notranslate"><span class="pre">metadata</span></code> for the
+optimization run’s start document, such as <code class="docutils literal notranslate"><span class="pre">tiled_access_tags</span></code>. <code class="docutils literal notranslate"><span class="pre">Agent</span></code> and <code class="docutils literal notranslate"><span class="pre">Scipy</span></code> accept it and expose it
+as <code class="docutils literal notranslate"><span class="pre">agent.metadata</span></code>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">QueueserverOptimizationRunner</span></code> accepts <code class="docutils literal notranslate"><span class="pre">callbacks</span></code> and <code class="docutils literal notranslate"><span class="pre">metadata</span></code>. Each <code class="docutils literal notranslate"><span class="pre">run()</span></code> or
 <code class="docutils literal notranslate"><span class="pre">submit_suggestions()</span></code> loop, and its <code class="docutils literal notranslate"><span class="pre">_async</span></code> version, sends one optimization run to the callbacks. Its start
 document records the problem like <code class="docutils literal notranslate"><span class="pre">optimize</span></code> runs, plus <code class="docutils literal notranslate"><span class="pre">metadata</span></code>. Each evaluated point is one event whose

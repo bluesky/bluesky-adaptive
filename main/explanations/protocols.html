@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Protocols for Optimization &#8212; Bluesky Adaptive 1.0.2.dev33 documentation</title>
+    <title>Protocols for Optimization &#8212; Bluesky Adaptive 1.0.2.dev34 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=b67b7845"></script>
+    <script src="../_static/documentation_options.js?v=7df2e888"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -65,7 +65,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev33" />
+  <meta name="docsearch:version" content="1.0.2.dev34" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -548,7 +548,7 @@ Bluesky plans. Immutability is important to ensure that the optimization problem
 <h2>Bluesky Adaptive optimizers and acquisition plans<a class="headerlink" href="#bluesky-adaptive-optimizers-and-acquisition-plans" title="Link to this heading">#</a></h2>
 <p>This protocol design allows you to pick and choose only the components you care about with regard to your optimization workflow. While Bluesky Adaptive provides a default optimizer and acquisition plan, you are free to implement your own!</p>
 <p>Bluesky Adaptive provides built-in optimizers for common beamline optimization use cases, such as Bayesian optimization with <a class="reference external" href="https://ax.dev">Ax</a>.</p>
-<p>Similarly, Bluesky Adaptive provides <a class="reference internal" href="../reference/plans.html#bluesky_adaptive.plans.default_acquire" title="bluesky_adaptive.plans.default_acquire"><code class="xref py py-func docutils literal notranslate"><span class="pre">bluesky_adaptive.plans.default_acquire()</span></code></a> for run-owning acquisitions and <a class="reference internal" href="../reference/plan_stubs.html#bluesky_adaptive.plan_stubs.list_scan_in_run" title="bluesky_adaptive.plan_stubs.list_scan_in_run"><code class="xref py py-func docutils literal notranslate"><span class="pre">bluesky_adaptive.plan_stubs.list_scan_in_run()</span></code></a> for acquisition inside one optimization run.</p>
+<p>Similarly, Bluesky Adaptive provides <a class="reference internal" href="../reference/plans.html#bluesky_adaptive.plans.default_acquire" title="bluesky_adaptive.plans.default_acquire"><code class="xref py py-func docutils literal notranslate"><span class="pre">bluesky_adaptive.plans.default_acquire()</span></code></a> for run-owning acquisitions and <a class="reference internal" href="../reference/plan_stubs.html#bluesky_adaptive.plan_stubs.list_scan_in_run" title="bluesky_adaptive.plan_stubs.list_scan_in_run"><code class="xref py py-func docutils literal notranslate"><span class="pre">bluesky_adaptive.plan_stubs.list_scan_in_run()</span></code></a> for acquisition inside the one run of <a class="reference internal" href="../reference/plans.html#bluesky_adaptive.plans.optimize_in_run" title="bluesky_adaptive.plans.optimize_in_run"><code class="xref py py-func docutils literal notranslate"><span class="pre">bluesky_adaptive.plans.optimize_in_run()</span></code></a>.</p>
 </section>
 </section>
 

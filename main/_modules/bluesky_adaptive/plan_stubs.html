@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>bluesky_adaptive.plan_stubs &#8212; Bluesky Adaptive 1.0.2.dev33 documentation</title>
+    <title>bluesky_adaptive.plan_stubs &#8212; Bluesky Adaptive 1.0.2.dev34 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=b67b7845"></script>
+    <script src="../../_static/documentation_options.js?v=7df2e888"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -420,7 +420,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev33" />
+  <meta name="docsearch:version" content="1.0.2.dev34" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -846,20 +846,16 @@ window.runMermaid = runMermaid;</script>
 <span></span><span class="sd">"""Bluesky plan stubs for optimization."""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Hashable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span><span class="p">,</span> <span class="n">Sequence</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">cast</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Hashable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">cast</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">bluesky.plan_stubs</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">bps</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">bluesky.plans</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">bp</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">bluesky.protocols</span><span class="w"> </span><span class="kn">import</span> <span class="n">Readable</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">bluesky.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">MsgGenerator</span><span class="p">,</span> <span class="n">plan</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">numpy.typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArrayLike</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">.protocols</span><span class="w"> </span><span class="kn">import</span> <span class="n">ID_KEY</span><span class="p">,</span> <span class="n">Actuator</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Sensor</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.protocols</span><span class="w"> </span><span class="kn">import</span> <span class="n">Actuator</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Sensor</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.utils</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">InferredReadable</span><span class="p">,</span>
-    <span class="n">Source</span><span class="p">,</span>
     <span class="n">_drop_run_control_messages</span><span class="p">,</span>
     <span class="n">_suggestion_ids</span><span class="p">,</span>
     <span class="n">_unpack_for_list_scan</span><span class="p">,</span>
@@ -868,25 +864,6 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
-
-<span class="n">_ACQUISITION_UID_KEY</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"acquisition_uid"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"acquisition_uid"</span>
-<span class="n">_SUGGESTION_IDS_KEY</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"suggestion_ids"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"suggestion_ids"</span>
-<span class="n">_ITERATION_KEY</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"iteration"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"iteration"</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_is_array_like_identifier</span><span class="p">(</span><span class="n">uid</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="n">numpy_array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">uid</span><span class="p">)</span>
-    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-        <span class="k">return</span> <span class="kc">False</span>
-    <span class="k">return</span> <span class="n">numpy_array</span><span class="o">.</span><span class="n">dtype</span> <span class="o">!=</span> <span class="nb">object</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_acquisition_identifier_value</span><span class="p">(</span><span class="n">uid</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Convert an acquisition UID to an event-readable value."""</span>
-    <span class="k">if</span> <span class="n">_is_array_like_identifier</span><span class="p">(</span><span class="n">uid</span><span class="p">):</span>
-        <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="n">ArrayLike</span><span class="p">,</span> <span class="n">uid</span><span class="p">)</span>
-    <span class="k">return</span> <span class="nb">repr</span><span class="p">(</span><span class="n">uid</span><span class="p">)</span>
 
 
 <span class="nd">@plan</span>
@@ -908,88 +885,6 @@ window.runMermaid = runMermaid;</script>
     <span class="k">for</span> <span class="n">readable</span> <span class="ow">in</span> <span class="n">readables</span><span class="p">:</span>
         <span class="n">results</span><span class="p">[</span><span class="n">readable</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="k">yield from</span> <span class="n">bps</span><span class="o">.</span><span class="n">rd</span><span class="p">(</span><span class="n">readable</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">results</span>
-
-
-<div class="viewcode-block" id="read_step">
-<a class="viewcode-back" href="../../reference/plan_stubs.html#bluesky_adaptive.plan_stubs.read_step">[docs]</a>
-<span class="nd">@plan</span>
-<span class="k">def</span><span class="w"> </span><span class="nf">read_step</span><span class="p">(</span>
-    <span class="n">uid</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
-    <span class="n">suggestions</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span>
-    <span class="n">outcomes</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span>
-    <span class="n">readable_cache</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">InferredReadable</span><span class="p">],</span>
-    <span class="n">iteration</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span>
-    <span class="n">stream_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"primary"</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MsgGenerator</span><span class="p">[</span><span class="kc">None</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Plan stub to read the suggestions and outcomes of a single optimization step.</span>
-
-<span class="sd">    The plan is structured to read out all suggestions given in a point by point basis.</span>
-
-<span class="sd">    The emitted ``acquisition_uid`` field retains native array-like identifiers.</span>
-<span class="sd">    Other acquisition UIDs are represented by ``repr(uid)``.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    uid : Any</span>
-<span class="sd">        The acquisition UID returned by the acquisition plan.</span>
-<span class="sd">    suggestions : Sequence[Mapping]</span>
-<span class="sd">        Sequence of suggestion mappings, each containing an ID_KEY.</span>
-<span class="sd">    outcomes : Sequence[Mapping]</span>
-<span class="sd">        Sequence of outcome mappings, each containing an ID_KEY matching suggestions.</span>
-<span class="sd">    iteration: int</span>
-<span class="sd">        iteration number passed by the optimization plan. Non iterative plans default to -1</span>
-<span class="sd">        (this is a in run value, use a uid to aggregate across runs)</span>
-<span class="sd">    readable_cache : dict[str, InferredReadable]</span>
-<span class="sd">        Cache of InferredReadable objects to reuse across iterations.</span>
-<span class="sd">    stream_name : str, optional</span>
-<span class="sd">        Event stream name for the optimization tracking event.</span>
-<span class="sd">    """</span>
-    <span class="c1"># Normalize the acquisition UID for event-model storage.</span>
-    <span class="n">normalized_uid</span> <span class="o">=</span> <span class="n">_acquisition_identifier_value</span><span class="p">(</span><span class="n">uid</span><span class="p">)</span>
-
-    <span class="n">suggestion_by_id</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="n">outcome_by_id</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="k">for</span> <span class="n">suggestion</span> <span class="ow">in</span> <span class="n">suggestions</span><span class="p">:</span>
-        <span class="n">suggestion_copy</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">suggestion</span><span class="p">)</span>
-        <span class="n">key</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">suggestion_copy</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">ID_KEY</span><span class="p">))</span>
-        <span class="n">suggestion_by_id</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">suggestion_copy</span>
-    <span class="k">for</span> <span class="n">outcome</span> <span class="ow">in</span> <span class="n">outcomes</span><span class="p">:</span>
-        <span class="n">outcome_copy</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">outcome</span><span class="p">)</span>
-        <span class="n">key</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">outcome_copy</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">ID_KEY</span><span class="p">))</span>
-        <span class="n">outcome_by_id</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">outcome_copy</span>
-
-    <span class="n">sids</span> <span class="o">=</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">sid</span><span class="p">)</span> <span class="k">for</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">suggestion_by_id</span><span class="o">.</span><span class="n">keys</span><span class="p">()}</span>
-    <span class="n">sorted_sids</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">sids</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">sids</span> <span class="o">!=</span> <span class="nb">set</span><span class="p">(</span><span class="n">outcome_by_id</span><span class="o">.</span><span class="n">keys</span><span class="p">()):</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-            <span class="s2">"The suggestions and outcomes must contain the same IDs. Got suggestions: "</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">set</span><span class="p">(</span><span class="n">suggestion_by_id</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span><span class="si">}</span><span class="s2"> and outcomes: </span><span class="si">{</span><span class="nb">set</span><span class="p">(</span><span class="n">outcome_by_id</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span><span class="si">}</span><span class="s2">"</span>
-        <span class="p">)</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_cache_update</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">element</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">Source</span><span class="o">.</span><span class="n">PARAMETER</span><span class="p">):</span>
-        <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">readable_cache</span><span class="p">:</span>
-            <span class="n">readable_cache</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">InferredReadable</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">initial_value</span><span class="o">=</span><span class="n">element</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">readable_cache</span><span class="p">[</span><span class="n">key</span><span class="p">]</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">element</span><span class="p">)</span>
-
-    <span class="n">_cache_update</span><span class="p">(</span><span class="n">_ACQUISITION_UID_KEY</span><span class="p">,</span> <span class="n">normalized_uid</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">Source</span><span class="o">.</span><span class="n">ACQUISITION_UID</span><span class="p">)</span>
-    <span class="n">_cache_update</span><span class="p">(</span><span class="n">_ITERATION_KEY</span><span class="p">,</span> <span class="n">iteration</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">Source</span><span class="o">.</span><span class="n">ITERATION</span><span class="p">)</span>
-
-    <span class="k">for</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">sorted_sids</span><span class="p">:</span>
-        <span class="n">suggestion</span> <span class="o">=</span> <span class="n">suggestion_by_id</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span>
-        <span class="n">outcome</span> <span class="o">=</span> <span class="n">outcome_by_id</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span>
-        <span class="c1"># Create or update the InferredReadables for the suggestion_ids, step uid, suggestions, and outcomes</span>
-        <span class="n">_cache_update</span><span class="p">(</span><span class="n">_SUGGESTION_IDS_KEY</span><span class="p">,</span> <span class="n">sid</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">Source</span><span class="o">.</span><span class="n">SUGGESTION_ID</span><span class="p">)</span>
-
-        <span class="k">for</span> <span class="n">dof</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">suggestion</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="n">_cache_update</span><span class="p">(</span><span class="n">dof</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">Source</span><span class="o">.</span><span class="n">PARAMETER</span><span class="p">)</span>
-
-        <span class="k">for</span> <span class="n">objective</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">outcome</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="n">_cache_update</span><span class="p">(</span><span class="n">objective</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">Source</span><span class="o">.</span><span class="n">OUTCOME</span><span class="p">)</span>
-
-        <span class="c1"># Read and save to produce a single event</span>
-        <span class="k">yield from</span> <span class="n">bps</span><span class="o">.</span><span class="n">trigger_and_read</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">readable_cache</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span> <span class="n">name</span><span class="o">=</span><span class="n">stream_name</span><span class="p">)</span></div>
-
 
 
 <div class="viewcode-block" id="navigate_to_best">
