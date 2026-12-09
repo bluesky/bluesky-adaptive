@@ -309,8 +309,9 @@ class AcquisitionPlan(Protocol[_TUid_co]):
     This protocol defines how to acquire data from the beamline. Most users will use
     the default :func:`bluesky_adaptive.plans.default_acquire` plan, which performs a list scan
     in its own Bluesky run, or :func:`bluesky_adaptive.plan_stubs.list_scan_in_run`, which performs
-    a list scan inside an already-open optimization run. Custom implementations are only
-    needed for specialized acquisition strategies (e.g., fly scans, complex detector configurations).
+    a list scan inside the already-open run of :func:`bluesky_adaptive.plans.optimize_in_run`. Custom
+    implementations are only needed for specialized acquisition strategies (e.g., fly scans, complex detector
+    configurations).
 
     See Also
     --------

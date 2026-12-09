@@ -158,19 +158,26 @@ def test_optimize_in_run_tiled_round_trip() -> None:
         # Keep each integration iteration at four points rather than crossing Ax's initialization boundary.
         agent.ax_client.configure_generation_strategy(method="random_search", initialization_random_seed=0)
 
-        RE(optimize_in_run(agent.to_optimization_problem(), iterations=2, n_points=4))
+        RE(optimize_in_run(agent.to_optimization_problem(), iterations=2, n_points=4, callbacks=[tiled_writer]))
 
         assert evaluation.run_uid is not None
+        assert len(tiled_client) == 2
         run = tiled_client[evaluation.run_uid]
-        assert len(tiled_client) == 1
         assert run.start["plan_name"] == "optimize_in_run"
         assert run.start["run_key"] == "optimize_in_run"
-        assert run.start["n_points"] == 4
-        assert run.start["optimization_stream"] == "optimization"
+        assert list(run) == ["primary"]
         assert len(run["primary/x1"].read()) == 8
         assert len(run["primary/x2"].read()) == 8
-        assert len(run["optimization/suggestion_ids"].read()) == 8
-        assert len({tuple(uid) for uid in run["optimization/acquisition_uid"].read()}) == 2
+        runs = tiled_client.search(Key("start.bluesky-adaptive.optimization_uid") == agent.optimization_uid)
+        assert len(runs) == 1
+        optimization_run = runs.values().first()
+        assert optimization_run.start["plan_name"] == "optimize_in_run"
+        assert optimization_run.start["n_points"] == 4
+        assert optimization_run.start["bluesky-adaptive"]["acquisition_run_uid"] == evaluation.run_uid
+        assert len(optimization_run["primary/adaptive_suggestion_id"].read()) == 8
+        assert set(optimization_run["primary/adaptive_acquisition_uid"].read()) == {
+            repr(acquisition_ids) for acquisition_ids in evaluation.acquisition_ids
+        }
         assert len(evaluation.acquisition_ids) == 2
         assert all(len(acquisition_ids) == 4 for acquisition_ids in evaluation.acquisition_ids)
         assert len(evaluation.primary_events) == 8
