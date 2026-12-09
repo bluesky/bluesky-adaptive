@@ -278,10 +278,6 @@ def optimize_in_run(
 ) -> MsgGenerator[None]:
     """Solve an optimization problem by acquiring every suggestion inside one Bluesky run.
 
-    The RunEngine run, with ``start["run_key"] == "optimize_in_run"``, holds the acquired data. Like
-    :func:`optimize`, the plan sends an optimization run summarizing the evaluated points to ``callbacks``; its
-    start document records the RunEngine run's UID as ``start["bluesky-adaptive"]["acquisition_run_uid"]``.
-
     .. warning::
 
         This plan is **experimental**. Its API is not yet stable and may change in
