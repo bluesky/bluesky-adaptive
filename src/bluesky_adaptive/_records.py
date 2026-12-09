@@ -211,15 +211,9 @@ class RunRecorder:
             its ``repr``.
         points : Sequence[tuple[Any, Mapping, Mapping]]
             The ``(id, parameters, outcomes)`` of each point, as ``StoresPoints.get_points`` returns them.
-
-        Raises
-        ------
-        RuntimeError
-            If :attr:`data_keys` is not set.
         """
-        data_keys = self._data_keys
-        if data_keys is None:
-            raise RuntimeError("Set data_keys before recording points.")
+        # The loop sets data_keys from describe_points() before recording a run's first points.
+        data_keys = cast(dict[str, DataKey], self._data_keys)
         rows: list[dict[str, Any]] = []
         for point_id, parameters, outcomes in points:
             stored = {**parameters, **outcomes}

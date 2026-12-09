@@ -255,20 +255,19 @@ class AxOptimizer(
 
     @property
     def metadata(self) -> dict[str, Any]:
-        """The objective and outcome constraints as Ax expressions, and the parameter constraints."""
+        """The parameter constraints and, if the experiment has them, the objective and outcome constraints."""
         experiment = self._client._experiment
-        optimization_config = experiment.optimization_config
-        if optimization_config is None:
-            raise ValueError("The Ax experiment has no optimization config.")
-        outcome_constraints = [*optimization_config.outcome_constraints, *optimization_config.objective_thresholds]
-        return {
-            "objective": optimization_config.objective.expression,
-            "outcome_constraints": [constraint.expression for constraint in outcome_constraints],
+        metadata: dict[str, Any] = {
             "parameter_constraints": [
                 {"weights": dict(constraint.constraint_dict), "bound": constraint.bound, "equality": constraint.is_equality}
                 for constraint in experiment.search_space.parameter_constraints
-            ],
+            ]
         }
+        if (optimization_config := experiment.optimization_config) is not None:
+            outcome_constraints = [*optimization_config.outcome_constraints, *optimization_config.objective_thresholds]
+            metadata["objective"] = optimization_config.objective.expression
+            metadata["outcome_constraints"] = [constraint.expression for constraint in outcome_constraints]
+        return metadata
 
     @property
     def fixed_parameters(self) -> dict[str, Any] | None:

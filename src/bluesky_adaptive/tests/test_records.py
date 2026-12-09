@@ -95,6 +95,16 @@ def test_run_recorder_warns_once_about_stored_fields_not_in_its_data_keys(caplog
     assert all("w" not in doc["data"] for name, doc in documents if name == "event")
 
 
+def test_run_recorder_empty_points_send_nothing():
+    callback, documents = _collector()
+    recorder = RunRecorder(callbacks=[callback], metadata={})
+    recorder.data_keys = _DATA_KEYS
+
+    recorder.record_points(0, "acquisition-uid", [])
+
+    assert [name for name, _ in documents] == ["start"]
+
+
 def test_run_recorder_rejects_data_keys_with_the_reserved_prefix():
     recorder = RunRecorder(callbacks=[], metadata={})
 

@@ -541,6 +541,14 @@ def test_ax_optimizer_gets_points_as_ax_stored_them():
     assert all(np.isnan(second_outcomes[field]) for field in ("y_sem", "c", "c_sem"))
 
 
+def test_ax_optimizer_get_points_raises_for_a_baseline_that_was_not_ingested():
+    optimizer = _recorded_optimizer()
+    optimizer.ingest([{"x": 2.0, "n": 1, "mode": "fast", "y": 5.0, "c": 0.0}])
+
+    with pytest.raises(KeyError):
+        optimizer.get_points(["baseline"])
+
+
 def test_ax_optimizer_gets_the_ingested_baseline():
     optimizer = _recorded_optimizer()
     optimizer.ingest([{"_id": "baseline", "x": 1.0, "n": 2, "mode": "fine", "y": 4.0, "c": 0.0}])
