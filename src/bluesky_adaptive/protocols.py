@@ -168,6 +168,16 @@ class StoresPoints(Protocol):
 
 
 @runtime_checkable
+class HasMetadata(Protocol):
+    """An optimizer with metadata to record in the start document of its optimization runs."""
+
+    @property
+    def metadata(self) -> Mapping[str, Any]:
+        """JSON-serializable metadata, read when each optimization run starts."""
+        ...
+
+
+@runtime_checkable
 class Optimizer(Protocol):
     """
     A minimal optimizer interface for optimization.

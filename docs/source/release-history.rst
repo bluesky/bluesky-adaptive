@@ -63,10 +63,11 @@ Breaking Changes
 
 Features
 ........
-* An optimizer that implements ``bluesky.protocols.Configurable`` has its configuration recorded in the ``primary``
-  descriptor of its optimization runs under ``configuration["optimizer"]``. ``AxOptimizer`` reports its
-  ``objective``, ``outcome_constraints`` (including multi-objective thresholds), and ``parameter_constraints`` as Ax
-  expressions. Its parameter data keys carry range bounds as ``limits["control"]`` and string choices as ``choices``
+* The start document of an optimization run records the ``metadata`` of an optimizer that implements the new
+  ``bluesky_adaptive.protocols.HasMetadata`` under ``start["bluesky-adaptive"]["optimizer_metadata"]``.
+  ``AxOptimizer`` reports its ``objective`` and ``outcome_constraints`` (including multi-objective thresholds) as Ax
+  expressions, and its ``parameter_constraints`` as ``weights``, ``bound``, and ``equality``. Its parameter data keys
+  carry range bounds as ``limits["control"]`` and string choices as ``choices``
   (`#82 <https://github.com/bluesky/bluesky-adaptive/issues/82>`_).
 * ``OptimizationProblem`` and ``QueueserverOptimizationProblem`` gain ``optimization_uid``, which the ``optimize``,
   ``optimize_in_run``, and ``sample_suggestions`` runs record as ``start["bluesky-adaptive"]["optimization_uid"]``.

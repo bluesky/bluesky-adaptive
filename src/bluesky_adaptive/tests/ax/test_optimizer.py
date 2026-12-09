@@ -562,26 +562,19 @@ def test_ax_optimizer_rejects_a_metric_named_like_another_metrics_standard_error
         optimizer.describe_points()
 
 
-def test_ax_optimizer_configuration_round_trips_through_the_constructor():
-    parameters = [
-        RangeParameterConfig(name="x", bounds=(0.0, 3.0), parameter_type="float"),
-        RangeParameterConfig(name="w", bounds=(0.0, 3.0), parameter_type="float"),
-    ]
+def test_ax_optimizer_metadata_holds_the_objective_and_constraints_including_objective_thresholds():
     optimizer = AxOptimizer(
-        parameters=parameters,
+        parameters=[
+            RangeParameterConfig(name="x", bounds=(0.0, 3.0), parameter_type="float"),
+            RangeParameterConfig(name="w", bounds=(0.0, 3.0), parameter_type="float"),
+        ],
         objective="-y, z",
         outcome_constraints=["y <= 0.1", "q >= 2"],
         parameter_constraints=["x + 2*w <= 2"],
     )
 
-    configuration = {key: reading["value"] for key, reading in optimizer.read_configuration().items()}
-    rebuilt = AxOptimizer(
-        parameters=parameters,
-        objective=configuration["objective"],
-        outcome_constraints=configuration["outcome_constraints"],
-        parameter_constraints=configuration["parameter_constraints"],
-    )
+    metadata = optimizer.metadata
 
-    assert set(optimizer.describe_configuration()) == set(configuration)
-    assert sorted(configuration["outcome_constraints"]) == ["q >= 2", "y <= 0.1"]
-    assert {key: reading["value"] for key, reading in rebuilt.read_configuration().items()} == configuration
+    assert metadata["objective"] == "-y, z"
+    assert sorted(metadata["outcome_constraints"]) == ["q >= 2", "y <= 0.1"]
+    assert metadata["parameter_constraints"] == [{"weights": {"x": 1.0, "w": 2.0}, "bound": 2.0, "equality": False}]

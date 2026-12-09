@@ -24,6 +24,7 @@ from bluesky_adaptive.protocols import (
     EvaluationFunction,
     OptimizationProblem,
     Optimizer,
+    StoresPoints,
     SupportsStoppingCriteria,
     TrialFaultAware,
 )
@@ -297,6 +298,42 @@ def test_optimize(RE):
     assert data["x1"] == 0.0
     assert data["objective"] == 0.0
     assert data["adaptive_acquisition_uid"] and isinstance(data["adaptive_acquisition_uid"], str)
+
+
+def test_optimize_records_what_a_points_storing_optimizer_stored(RE):
+    class PointsOptimizer(Optimizer, StoresPoints): ...
+
+    optimizer = MagicMock(spec=PointsOptimizer)
+    optimizer.suggest.side_effect = [[{"x1": 0.0, "_id": 0}], [{"x1": 1.0, "_id": 1}]]
+    optimizer.describe_points.return_value = {
+        name: {"source": "test", "dtype": "number", "shape": []} for name in ("x1", "objective")
+    }
+    optimizer.get_points.side_effect = lambda ids: [(i, {"x1": 10.0 * i}, {"objective": 100.0 * i}) for i in ids]
+
+    def evaluation_function(uid, suggestions):
+        return [{"objective": 0.5, "_id": suggestion["_id"]} for suggestion in suggestions]
+
+    problem = OptimizationProblem(
+        optimizer=optimizer,
+        actuators=[MovableSignal("x1", initial_value=-1.0)],
+        sensors=[ReadableSignal("objective")],
+        evaluation_function=evaluation_function,
+    )
+
+    callback, documents = _collect_documents()
+    RE(optimize(problem, iterations=2, callbacks=[callback]))
+
+    assert [name for name, *_ in optimizer.mock_calls] == [
+        "suggest",
+        "ingest",
+        "describe_points",
+        "get_points",
+        "suggest",
+        "ingest",
+        "get_points",
+    ]
+    events = _events_by_stream(documents)["primary"]
+    assert [(event["data"]["x1"], event["data"]["objective"]) for event in events] == [(0.0, 0.0), (10.0, 100.0)]
 
 
 def test_optimize_keeps_run_engine_responsive_during_evaluation(RE):

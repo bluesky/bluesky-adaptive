@@ -12,10 +12,9 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
-from bluesky_adaptive._records import ITERATION_FIELD, RunRecorder, StoredStep
+from bluesky_adaptive._records import ITERATION_FIELD, RunRecorder
 from bluesky_adaptive.callbacks.logger import OptimizationLogger
 from bluesky_adaptive.callbacks.utils import RunningStats
-from bluesky_adaptive.protocols import Optimizer
 
 
 @pytest.fixture()
@@ -299,7 +298,6 @@ def test_optimization_run_lifecycle():
     recorder = RunRecorder(
         callbacks=[OptimizationLogger(console=console)],
         metadata={"plan_name": "optimize", "iterations": 1, "n_points": 2},
-        optimizer=MagicMock(spec=Optimizer),
     )
 
     recorder.record(
@@ -307,7 +305,6 @@ def test_optimization_run_lifecycle():
         "acquisition-uid",
         [{"_id": "a", "x1": 0.5, "x2": 1.5}, {"_id": "b", "x1": 0.7, "x2": 1.7}],
         [{"_id": "a", "loss": 2.0}, {"_id": "b", "loss": 3.0}],
-        StoredStep(None, ()),
     )
     recorder.stop()
 

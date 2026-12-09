@@ -29,13 +29,14 @@ except ImportError as e:
         "Install them with: pip install bluesky-adaptive[queueserver]"
     ) from e
 
-from ._records import RunRecorder, ingest_and_get_points
+from ._records import RunRecorder
 from .plans import default_acquire
 from .protocols import (
     ID_KEY,
     CanRegisterSuggestions,
     DocumentCallback,
     QueueserverOptimizationProblem,
+    StoresPoints,
     TrialFaultAware,
 )
 from .utils import _maybe_checkpoint, _validate_outcomes, _validate_suggestions, collect_optimization_metadata
@@ -421,7 +422,7 @@ class QueueserverOptimizationRunner:
         """Start this loop's optimization run."""
         problem = replace(self._problem, acquisition_plan=self._plan_name)
         metadata = {**(self._metadata or {}), **collect_optimization_metadata(problem, entry_point), **run_metadata}
-        self._recorder = RunRecorder(optimizer=self._problem.optimizer, callbacks=self._callbacks, metadata=metadata)
+        self._recorder = RunRecorder(callbacks=self._callbacks, metadata=metadata)
 
     def _try_register_failures(self, suggestions: Sequence[Mapping]) -> None:
         """Notify a TrialFaultAware optimizer of failed suggestions, if supported."""
@@ -484,15 +485,20 @@ class QueueserverOptimizationRunner:
         logger.info(f"Evaluated {len(outcomes)} outcomes")
 
         # Ingest into optimizer
-        stored = await asyncio.to_thread(
-            ingest_and_get_points, self._problem.optimizer, outcomes, describe=self._recorder.needs_description
-        )
+        optimizer = self._problem.optimizer
+        await asyncio.to_thread(optimizer.ingest, outcomes)
 
         self._state.uids.append(item_uid)
         # Ingested suggestions are no longer in flight.
         self._state.current_suggestions = []
         # Recorded after ingesting, so that a failing callback cannot cost the optimizer an evaluated step.
-        self._recorder.record(self._state.record_iteration, item_uid, suggestions, outcomes, stored)
+        if isinstance(optimizer, StoresPoints):
+            if self._recorder.data_keys is None:
+                self._recorder.data_keys = await asyncio.to_thread(optimizer.describe_points)
+            points = await asyncio.to_thread(optimizer.get_points, [suggestion[ID_KEY] for suggestion in suggestions])
+            self._recorder.record_points(self._state.record_iteration, item_uid, points)
+        else:
+            self._recorder.record(self._state.record_iteration, item_uid, suggestions, outcomes)
         # Checkpoint optimizer, if applicable; _maybe_checkpoint takes the 0-based iteration, like optimize passes.
         await asyncio.to_thread(
             _maybe_checkpoint,

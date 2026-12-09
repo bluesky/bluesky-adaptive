@@ -1,24 +1,22 @@
 """An optimizer protocol implementation for Ax."""
 
 import math
-import time
 from collections.abc import Hashable, Mapping, Sequence
 from typing import Any, Literal, cast
 
 from ax import ChoiceParameterConfig, Client, RangeParameterConfig, TOutcome, TParameterization
 from ax.core import MultiObjectiveOptimizationConfig
 from ax.core.parameter import ChoiceParameter, Parameter, ParameterType, RangeParameter
-from ax.core.parameter_constraint import ParameterConstraint
 from ax.core.trial_status import TrialStatus
 from ax.core.types import TParamValue
 from ax.global_stopping.strategies.base import BaseGlobalStoppingStrategy
-from bluesky.protocols import Configurable, Reading
 from event_model import DataKey
 
 from ..protocols import (
     ID_KEY,
     CanRegisterSuggestions,
     Checkpointable,
+    HasMetadata,
     Optimizer,
     StoresPoints,
     SupportsStoppingCriteria,
@@ -50,19 +48,6 @@ def _parameter_data_key(parameter: Parameter) -> DataKey:
     return data_key
 
 
-def _configuration_data_key(value: str | list[str]) -> DataKey:
-    """Return the data key of a configuration value: a string or a list of strings."""
-    if isinstance(value, str):
-        return DataKey(source=_SOURCE, dtype="string", shape=[], dtype_numpy=f"<U{len(value)}")
-    return DataKey(source=_SOURCE, dtype="array", shape=[len(value)], dtype_numpy=f"<U{max(map(len, value), default=0)}")
-
-
-def _parameter_constraint_expression(constraint: ParameterConstraint) -> str:
-    """Return a parameter constraint in the string form that ``parameter_constraints`` accepts."""
-    terms = " + ".join(f"{weight}*{name}" for name, weight in constraint.constraint_dict.items())
-    return f"{terms} {'==' if constraint.is_equality else '<='} {constraint.bound}"
-
-
 class AxOptimizer(
     Optimizer,
     Checkpointable,
@@ -70,7 +55,7 @@ class AxOptimizer(
     TrialFaultAware,
     SupportsStoppingCriteria,
     StoresPoints,
-    Configurable,
+    HasMetadata,
 ):
     """
     An optimizer that uses Ax as the backend for optimization and experiment tracking.
@@ -268,43 +253,20 @@ class AxOptimizer(
             index for index, trial in experiment.trials.items() if trial.arms and trial.arms[0].name == status_quo.name
         )
 
-    def describe_configuration(self) -> dict[str, DataKey]:
-        """
-        Describe the fields that :meth:`read_configuration` reports.
-
-        Returns
-        -------
-        dict[str, DataKey]
-            The data key of each configuration field.
-        """
-        return {key: _configuration_data_key(value) for key, value in self._configuration().items()}
-
-    def read_configuration(self) -> dict[str, Reading]:
-        """
-        Read the objective, the outcome constraints, and the parameter constraints, as Ax expressions.
-
-        The outcome constraints include the objective thresholds of a multi-objective optimization.
-
-        Returns
-        -------
-        dict[str, Reading]
-            The ``"objective"``, ``"outcome_constraints"``, and ``"parameter_constraints"`` readings.
-        """
-        timestamp = time.time()
-        return {key: Reading(value=value, timestamp=timestamp) for key, value in self._configuration().items()}
-
-    def _configuration(self) -> dict[str, str | list[str]]:
-        """Return the objective, outcome constraints, and parameter constraints as Ax expressions."""
+    @property
+    def metadata(self) -> dict[str, Any]:
+        """The objective and outcome constraints as Ax expressions, and the parameter constraints."""
         experiment = self._client._experiment
         optimization_config = experiment.optimization_config
         if optimization_config is None:
-            raise RuntimeError("The Ax experiment has no optimization config.")
+            raise ValueError("The Ax experiment has no optimization config.")
         outcome_constraints = [*optimization_config.outcome_constraints, *optimization_config.objective_thresholds]
         return {
             "objective": optimization_config.objective.expression,
             "outcome_constraints": [constraint.expression for constraint in outcome_constraints],
             "parameter_constraints": [
-                _parameter_constraint_expression(constraint) for constraint in experiment.search_space.parameter_constraints
+                {"weights": dict(constraint.constraint_dict), "bound": constraint.bound, "equality": constraint.is_equality}
+                for constraint in experiment.search_space.parameter_constraints
             ],
         }
 
