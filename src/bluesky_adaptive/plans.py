@@ -5,14 +5,15 @@ from collections.abc import Iterable, Mapping, Sequence
 from itertools import count
 from typing import Any, Literal, cast
 
+import bluesky.plan_stubs as bps
 import bluesky.plans as bp
 import bluesky.preprocessors as bpp
 from bluesky.protocols import Readable
-from bluesky.utils import Msg, MsgGenerator, plan
+from bluesky.utils import Msg, MsgGenerator, RequestAbort, RequestStop, plan
 
 from ._compat import call_in_thread
 from ._records import RunRecorder
-from .plan_stubs import list_scan_in_run, read_step, seq_read
+from .plan_stubs import list_scan_in_run, seq_read
 from .protocols import (
     ID_KEY,
     AcquisitionPlan,
@@ -26,7 +27,6 @@ from .protocols import (
     TUid,
 )
 from .utils import (
-    InferredReadable,
     _maybe_checkpoint,
     _reject_child_run_messages,
     _unpack_for_list_scan,
@@ -40,9 +40,10 @@ logger = logging.getLogger(__name__)
 
 _DEFAULT_ACQUIRE_RUN_KEY: Literal["default_acquire"] = "default_acquire"
 OPTIMIZE_IN_RUN_KEY: Literal["optimize_in_run"] = "optimize_in_run"
-OPTIMIZE_IN_RUN_TRACKING_STREAM: Literal["optimization"] = "optimization"
 # Key under ``start["bluesky-adaptive"]`` of the suggestion IDs in scan order.
 ACQUISITION_ORDER_KEY: Literal["acquisition_order"] = "acquisition_order"
+# Key under the optimization run's ``start["bluesky-adaptive"]`` of the UID of the run ``optimize_in_run`` acquires in.
+ACQUISITION_RUN_UID_KEY: Literal["acquisition_run_uid"] = "acquisition_run_uid"
 
 
 @plan
@@ -256,17 +257,26 @@ def optimize(
     recorder.stop()
 
 
+def _close_run_for(error: Exception) -> MsgGenerator[None]:
+    """Close the open run with the exit status that :func:`bluesky.preprocessors.run_wrapper` gives ``error``."""
+    if isinstance(error, RequestStop | RequestAbort):
+        yield from bps.close_run(exit_status=error.exit_status)
+    else:
+        yield from bps.close_run(exit_status="fail", reason=str(error))
+
+
 @plan
 def optimize_in_run(
     optimization_problem: OptimizationProblem[TUid],
     iterations: int = 1,
     n_points: int = 1,
     checkpoint_interval: int | None = None,
-    readable_cache: dict[str, InferredReadable] | None = None,
     *,
+    callbacks: Iterable[DocumentCallback] = (),
+    metadata: Mapping[str, Any] | None = None,
     acquisition_plan_kwargs: Mapping[str, Any] | None = None,
 ) -> MsgGenerator[None]:
-    """Solve an optimization problem by evaluating acquisition documents inside one run.
+    """Solve an optimization problem by acquiring every suggestion inside one Bluesky run.
 
     .. warning::
 
@@ -285,24 +295,20 @@ def optimize_in_run(
         The number of iterations between optimizer checkpoints. If None, checkpoints
         will not be saved. Optimizer must implement the
         :class:`bluesky_adaptive.protocols.Checkpointable` protocol.
-    readable_cache: dict[str, InferredReadable] | None = None
-        Cache of readable objects to store the suggestions and outcomes as optimization events.
-        If None, a new cache will be created.
+    callbacks : Iterable[DocumentCallback], optional
+        Callbacks that receive the optimization run's documents.
+    metadata : Mapping[str, Any] | None, optional
+        Extra start document metadata for the optimization run. Keys the plan records take precedence.
     acquisition_plan_kwargs : Mapping[str, Any] | None, optional
         Keyword arguments passed to the acquisition plan on every acquisition of this call.
     """
-    _md = collect_optimization_metadata(optimization_problem, "optimize_in_run")
-    _md.update(
-        {
-            "plan_name": "optimize_in_run",
-            "iterations": iterations,
-            "n_points": n_points,
-            "checkpoint_interval": checkpoint_interval,
-            "run_key": OPTIMIZE_IN_RUN_KEY,
-            "optimization_stream": OPTIMIZE_IN_RUN_TRACKING_STREAM,
-        }
-    )
-    readable_cache = readable_cache or {}
+    optimization_md = {
+        **collect_optimization_metadata(optimization_problem, "optimize_in_run"),
+        "plan_name": "optimize_in_run",
+        "iterations": iterations,
+        "n_points": n_points,
+        "checkpoint_interval": checkpoint_interval,
+    }
     plan_kwargs = acquisition_plan_kwargs or {}
 
     optimizer = optimization_problem.optimizer
@@ -313,43 +319,63 @@ def optimize_in_run(
         else optimization_problem.acquisition_plan
     )
 
+    def _optimize(acquisition_run_uid: str) -> MsgGenerator[None]:
+        recorder = RunRecorder(
+            callbacks=callbacks,
+            metadata={
+                **(metadata or {}),
+                **optimization_md,
+                "bluesky-adaptive": {
+                    **optimization_md["bluesky-adaptive"],
+                    ACQUISITION_RUN_UID_KEY: acquisition_run_uid,
+                },
+            },
+        )
+        iteration = 0
+        suggestions: Sequence[Mapping] = []
+        try:
+            for iteration in range(iterations):
+                suggestions = []  # a failing suggest() must not report the previous iteration's IDs
+                suggestions = yield from call_in_thread(optimizer.suggest, n_points)
+                _validate_suggestions(suggestions)
+                try:
+                    uid = yield from _reject_child_run_messages(
+                        acquisition_plan(suggestions, actuators, optimization_problem.sensors, **plan_kwargs)
+                    )
+                    outcomes = yield from call_in_thread(optimization_problem.evaluation_function, uid, suggestions)
+                    _validate_outcomes(outcomes, suggestions)
+                except Exception:
+                    if isinstance(optimizer, TrialFaultAware):
+                        # TODO: Is it possible to be more fine-grained than this?
+                        # Some suggestions may have been acquired/evaluated without issue.
+                        optimizer.register_failures(suggestions)
+                    raise
+
+                yield from call_in_thread(optimizer.ingest, outcomes)
+                # Recorded after ingesting, so that a failing callback cannot cost the optimizer an evaluated step.
+                recorder.record(iteration, uid, suggestions, outcomes)
+
+                if isinstance(optimizer, SupportsStoppingCriteria):
+                    stop_now, stop_reason = optimizer.should_stop()
+                    if stop_now:
+                        reason = f"Stopping criterion met at iteration {iteration}: {stop_reason or 'No reason provided'}"
+                        logger.info(reason)
+                        recorder.stop("success", reason)
+                        return
+
+                _maybe_checkpoint(optimizer, checkpoint_interval, iteration)
+        except BaseException as error:
+            recorder.stop_for(error, iteration, suggestions)
+            raise
+        recorder.stop()
+
     @bpp.set_run_key_decorator(OPTIMIZE_IN_RUN_KEY)
-    @bpp.run_decorator(md=_md)
     def _optimize_in_run() -> MsgGenerator[None]:
-        for i in range(iterations):
-            suggestions = yield from call_in_thread(optimizer.suggest, n_points)
-            _validate_suggestions(suggestions)
-            try:
-                uid = yield from _reject_child_run_messages(
-                    acquisition_plan(suggestions, actuators, optimization_problem.sensors, **plan_kwargs)
-                )
-                outcomes = yield from call_in_thread(optimization_problem.evaluation_function, uid, suggestions)
-                _validate_outcomes(outcomes, suggestions)
-            except Exception:
-                if isinstance(optimizer, TrialFaultAware):
-                    # TODO: Is it possible to be more fine-grained than this?
-                    # Some suggestions may have been acquired/evaluated without issue.
-                    optimizer.register_failures(suggestions)
-                raise
-
-            yield from call_in_thread(optimizer.ingest, outcomes)
-            yield from read_step(
-                uid,
-                suggestions,
-                outcomes,
-                iteration=i,
-                readable_cache=readable_cache,
-                stream_name=OPTIMIZE_IN_RUN_TRACKING_STREAM,
-            )
-
-            if isinstance(optimizer, SupportsStoppingCriteria):
-                stop_now, stop_reason = optimizer.should_stop()
-                if stop_now:
-                    reason = stop_reason if stop_reason is not None else "No reason provided"
-                    logger.info(f"Global stopping triggered at iteration {i + 1}: {reason}")
-                    return
-
-            _maybe_checkpoint(optimizer, checkpoint_interval, i)
+        # Not run_wrapper: the wrapped plan could not see the run UID, which the optimization run records.
+        acquisition_run_uid = yield from bps.open_run({"plan_name": "optimize_in_run", "run_key": OPTIMIZE_IN_RUN_KEY})
+        yield from bpp.contingency_wrapper(
+            _optimize(acquisition_run_uid), except_plan=_close_run_for, else_plan=bps.close_run
+        )
 
     return (yield from _optimize_in_run())
 

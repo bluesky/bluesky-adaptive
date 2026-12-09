@@ -24,10 +24,10 @@ How Bluesky Adaptive emits documents
 
 Bluesky Adaptive builds on the standard Bluesky callback model: callbacks receive
 ``start``, ``descriptor``, ``event``, and ``stop`` documents. Each call to
-:func:`bluesky_adaptive.plans.optimize`, :func:`bluesky_adaptive.plans.sample_suggestions`, or
-:func:`bluesky_adaptive.plans.acquire_baseline`, and each ``run`` or ``submit_suggestions`` call of a
-:class:`~bluesky_adaptive.ax.queueserver_agent.QueueserverAgent`, produces one *optimization run* summarizing the
-evaluated points and sends its documents to the callbacks registered with
+:func:`bluesky_adaptive.plans.optimize`, :func:`bluesky_adaptive.plans.optimize_in_run`,
+:func:`bluesky_adaptive.plans.sample_suggestions`, or :func:`bluesky_adaptive.plans.acquire_baseline`, and each
+``run`` or ``submit_suggestions`` call of a :class:`~bluesky_adaptive.ax.queueserver_agent.QueueserverAgent`, produces
+one *optimization run* summarizing the evaluated points and sends its documents to the callbacks registered with
 the agent's :meth:`subscribe <bluesky_adaptive.ax.Agent.subscribe>` or passed in the plan's
 ``callbacks`` argument.
 
@@ -39,8 +39,8 @@ To store optimization runs in Tiled, subscribe the ``TiledWriter`` to the agent 
 A callback that raises ends the optimization run, but the other callbacks still receive the rest
 of it, including its ``stop`` document.
 
-:func:`bluesky_adaptive.plans.optimize_in_run` is different: its optimization run is a RunEngine run
-that holds the acquired data, with the summary in its ``optimization`` stream.
+:func:`bluesky_adaptive.plans.optimize_in_run` acquires every point inside one RunEngine run, whose UID its
+optimization run records as ``start["bluesky-adaptive"]["acquisition_run_uid"]``.
 
 What a callback sees
 --------------------
