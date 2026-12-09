@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Your first Scipy optimization with Bluesky Adaptive &#8212; Bluesky Adaptive 1.0.2.dev32 documentation</title>
+    <title>Your first Scipy optimization with Bluesky Adaptive &#8212; Bluesky Adaptive 1.0.2.dev33 documentation</title>
   
   
   
@@ -26,8 +26,8 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="../_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
-<link href="../_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/plot_directive.css" />
@@ -37,19 +37,19 @@
     <link rel="stylesheet" type="text/css" href="../_static/css/styles.css?v=a24eef6b" />
   
   <!-- So that users can add custom icons -->
-  <script defer src="../_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
-<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=1203fc5c"></script>
+    <script src="../_static/documentation_options.js?v=b67b7845"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../_static/copybutton.js?v=f281be69"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'tutorials/gradient-optimization';</script>
     <script>
-        DOCUMENTATION_OPTIONS.theme_version = '0.24.0';
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://blueskyproject.io/bluesky-adaptive/switcher.json';
         DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'main';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
@@ -65,7 +65,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev32" />
+  <meta name="docsearch:version" content="1.0.2.dev33" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -694,7 +694,7 @@
 <span style="color: #000080; text-decoration-color: #000080">│</span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">Actuators  </span>x1, x2                                                                                               <span style="color: #000080; text-decoration-color: #000080">│</span>
 <span style="color: #000080; text-decoration-color: #000080">│</span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">Sensors    </span>N/A                                                                                                  <span style="color: #000080; text-decoration-color: #000080">│</span>
 <span style="color: #000080; text-decoration-color: #000080">│</span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">Iterations </span>10                                                                                                   <span style="color: #000080; text-decoration-color: #000080">│</span>
-<span style="color: #000080; text-decoration-color: #000080">│</span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">Run UID    </span>31a30e4f-ae65-46ce-b2c6-7bf9de7a2e31                                                                 <span style="color: #000080; text-decoration-color: #000080">│</span>
+<span style="color: #000080; text-decoration-color: #000080">│</span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">Run UID    </span>c2a08989-5578-4d7a-97f0-b624c40427af                                                                 <span style="color: #000080; text-decoration-color: #000080">│</span>
 <span style="color: #000080; text-decoration-color: #000080">╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
@@ -769,16 +769,16 @@
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #008000; text-decoration-color: #008000">────────────────────────────────────────────── </span><span style="font-weight: bold">Optimization Complete</span><span style="color: #008000; text-decoration-color: #008000"> ──────────────────────────────────────────────</span>
 </pre>
-</div><div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>('4ad8a2e5-257e-4d35-8ede-4b28c4645c20',
- '2caeaae1-7d5b-4b24-adbf-a98c1a2debf6',
- '38e497b2-61b1-47e7-8bb8-3ffe7c0e68ee',
- '6bb3686f-3d8d-4ea8-b871-c7f8d90b19d1',
- 'bf798329-0aff-4de3-bc26-207f72b3c841',
- '2199c287-84f5-4fdc-848c-758b9e2450b3',
- '28190616-3dd1-449b-9fc8-12e0dcac29a1',
- 'a62c24bb-0ccd-4d39-bb6b-a4f66f83739f',
- '7b28d1c4-d75c-47dd-acef-950a91d00354',
- 'f61a7173-ceb4-4d89-894c-dd8902211a01')
+</div><div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>('97a67ec5-d98a-4e41-a924-6734dc5433d2',
+ 'a0cd23f7-0889-4835-861d-baab7cde72fe',
+ 'c6943fb4-14a2-4699-b5d0-2eb20b3f0d71',
+ '6ad821d4-ca1c-4ee3-81bc-f8329d257f85',
+ '575617cb-12be-405c-91d8-b3101f6b8921',
+ 'ef9051b5-c8ea-47f1-a3eb-4fba0af34732',
+ 'eb812528-d4e1-4c18-90a4-0f49aba9debf',
+ '0a7c822a-ce4b-4355-9447-36c099c4ce14',
+ '8adc18a7-6025-4cdb-b67d-e679cf4f9367',
+ '51106e69-9107-4872-b445-708c44bd011e')
 </pre></div>
 </div>
 </div>
@@ -808,7 +808,7 @@
 <span style="color: #000080; text-decoration-color: #000080">│</span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">Actuators  </span>x1, x2                                                                                               <span style="color: #000080; text-decoration-color: #000080">│</span>
 <span style="color: #000080; text-decoration-color: #000080">│</span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">Sensors    </span>N/A                                                                                                  <span style="color: #000080; text-decoration-color: #000080">│</span>
 <span style="color: #000080; text-decoration-color: #000080">│</span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">Iterations </span>20  <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">Points/iter </span>2                                                                                    <span style="color: #000080; text-decoration-color: #000080">│</span>
-<span style="color: #000080; text-decoration-color: #000080">│</span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">Run UID    </span>098b350d-a01f-482e-aae6-a2628c78c4e2                                                                 <span style="color: #000080; text-decoration-color: #000080">│</span>
+<span style="color: #000080; text-decoration-color: #000080">│</span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">Run UID    </span>0711695b-4adb-4551-bdf8-c3ca5caa47e3                                                                 <span style="color: #000080; text-decoration-color: #000080">│</span>
 <span style="color: #000080; text-decoration-color: #000080">╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
@@ -821,42 +821,42 @@
 <span style="color: #e1c052; text-decoration-color: #e1c052">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 1                          </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                   -1.90035 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                  -4.49383 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008000; text-decoration-color: #008000">                   268.751 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span>
+<span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 1                          </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                    2.42472 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                   4.50674 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008000; text-decoration-color: #008000">                    247.98 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span>
 <span style="color: #8fa88b; text-decoration-color: #8fa88b">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #c78b94; text-decoration-color: #c78b94">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 2                          </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008080; text-decoration-color: #008080">                     3.0886 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008080; text-decoration-color: #008080">                  0.495123 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008000; text-decoration-color: #008000">                   14.3735 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span>
+<span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 2                          </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008080; text-decoration-color: #008080">                   -2.76512 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008080; text-decoration-color: #008080">                 -0.365679 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008000; text-decoration-color: #008000">                   106.601 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span>
 <span style="color: #c78b94; text-decoration-color: #c78b94">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 3                          </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008080; text-decoration-color: #008080">                    -2.4821 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008080; text-decoration-color: #008080">                  0.495123 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008000; text-decoration-color: #008000">                   104.192 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span>
+<span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 3                          </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008080; text-decoration-color: #008080">                    1.74735 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008080; text-decoration-color: #008080">                 -0.365679 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008000; text-decoration-color: #008000">                   95.3002 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span>
 <span style="color: #7a93a6; text-decoration-color: #7a93a6">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
+</pre>
+</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃                            ┃                            ┃                           ┃                           ┃</span>
+<span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 4                          </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008080; text-decoration-color: #008080">                    1.74735 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008080; text-decoration-color: #008080">                  -3.56244 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008000; text-decoration-color: #008000">                    187.79 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span>
+<span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>/home/runner/work/bluesky-adaptive/bluesky-adaptive/.pixi/envs/docs/lib/python3.14/site-packages/scipy/optimize/_dual_annealing.py:434: OptimizeWarning: Unknown solver options: max_iter
   mres = self.minimizer(self.func_wrapper.fun, x, **self.kwargs)
 </pre></div>
 </div>
-<div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 4                          </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008080; text-decoration-color: #008080">                    -2.4821 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008080; text-decoration-color: #008080">                  -1.95649 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008000; text-decoration-color: #008000">                    78.152 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span>
-<span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
+<div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #000080; text-decoration-color: #000080">──────────────────────────────────────────────── </span>Iteration <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">5</span> <span style="color: #800080; text-decoration-color: #800080">/</span> <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">20</span><span style="color: #000080; text-decoration-color: #000080"> ─────────────────────────────────────────────────</span>
 </pre>
-</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #000080; text-decoration-color: #000080">──────────────────────────────────────────────── </span>Iteration <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">5</span> <span style="color: #800080; text-decoration-color: #800080">/</span> <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">20</span><span style="color: #000080; text-decoration-color: #000080"> ─────────────────────────────────────────────────</span>
-</pre>
-</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">  <span style="color: #008000; text-decoration-color: #008000">himmelblau_2d</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  min: </span>14.3735<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  max: </span>268.751<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  mean: </span>127.094
+</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">  <span style="color: #008000; text-decoration-color: #008000">himmelblau_2d</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  min: </span>95.3002<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  max: </span>247.98<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  mean: </span>161.534
 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  (5 pts sampled)</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #000080; text-decoration-color: #000080">───────────────────────────────────────────────────────────────────────────────────────────────────────────────────</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #e1c052; text-decoration-color: #e1c052">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 5                          </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008080; text-decoration-color: #008080">                     3.0886 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008080; text-decoration-color: #008080">                  0.495123 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008000; text-decoration-color: #008000">                   14.3735 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span>
+<span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 5                          </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008080; text-decoration-color: #008080">                    1.74735 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008080; text-decoration-color: #008080">                 -0.365679 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008000; text-decoration-color: #008000">                   95.3002 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span>
 <span style="color: #e1c052; text-decoration-color: #e1c052">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 6                          </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                     3.1886 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                  0.495123 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008000; text-decoration-color: #008000">                   12.8322 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span>
+<span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 6                          </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                    1.84735 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                 -0.365679 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008000; text-decoration-color: #008000">                   88.4394 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span>
 <span style="color: #8fa88b; text-decoration-color: #8fa88b">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 7                          </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                     3.0886 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                  0.595123 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008000; text-decoration-color: #008000">                   13.4029 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span>
+<span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 7                          </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                    1.74735 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                 -0.265679 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008000; text-decoration-color: #008000">                    94.298 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span>
 <span style="color: #8fa88b; text-decoration-color: #8fa88b">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #c78b94; text-decoration-color: #c78b94">┃                            ┃                            ┃                           ┃                           ┃</span>
@@ -869,7 +869,7 @@
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #000080; text-decoration-color: #000080">──────────────────────────────────────────────── </span>Iteration <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">9</span> <span style="color: #800080; text-decoration-color: #800080">/</span> <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">20</span><span style="color: #000080; text-decoration-color: #000080"> ─────────────────────────────────────────────────</span>
 </pre>
-</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">  <span style="color: #008000; text-decoration-color: #008000">himmelblau_2d</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  min: </span>12.8322<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  max: </span>890<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  mean: </span>240.773
+</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">  <span style="color: #008000; text-decoration-color: #008000">himmelblau_2d</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  min: </span>88.4394<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  max: </span>890<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  mean: </span>281.736
 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  (10 pts sampled)</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #000080; text-decoration-color: #000080">───────────────────────────────────────────────────────────────────────────────────────────────────────────────────</span>
@@ -879,88 +879,88 @@
 <span style="color: #7a93a6; text-decoration-color: #7a93a6">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 11                         </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008080; text-decoration-color: #008080">                      3.329 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008080; text-decoration-color: #008080">                    1.0617 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008000; text-decoration-color: #008000">                   7.77942 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span>
+<span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 11                         </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008080; text-decoration-color: #008080">                    2.65044 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008080; text-decoration-color: #008080">                   1.12408 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008000; text-decoration-color: #008000">                   17.6521 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span>
 <span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #e1c052; text-decoration-color: #e1c052">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 12                         </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008080; text-decoration-color: #008080">                      3.329 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008080; text-decoration-color: #008080">                    1.1617 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008000; text-decoration-color: #008000">                   6.93647 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span>
+<span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 12                         </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008080; text-decoration-color: #008080">                    2.75044 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008080; text-decoration-color: #008080">                   1.12408 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008000; text-decoration-color: #008000">                    14.257 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span>
 <span style="color: #e1c052; text-decoration-color: #e1c052">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #e1c052; text-decoration-color: #e1c052">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 13                         </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008080; text-decoration-color: #008080">                      3.429 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008080; text-decoration-color: #008080">                    1.0617 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008000; text-decoration-color: #008000">                   9.28349 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span>
+<span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 13                         </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008080; text-decoration-color: #008080">                    2.65044 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008080; text-decoration-color: #008080">                   1.22408 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008000; text-decoration-color: #008000">                   15.6978 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span>
 <span style="color: #e1c052; text-decoration-color: #e1c052">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 14                         </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                    3.34582 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                   1.56932 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008000; text-decoration-color: #008000">                    4.5305 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span>
+<span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 14                         </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                          5 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                         5 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008000; text-decoration-color: #008000">                       890 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span>
 <span style="color: #8fa88b; text-decoration-color: #8fa88b">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #000080; text-decoration-color: #000080">──────────────────────────────────────────────── </span>Iteration <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">12</span> <span style="color: #800080; text-decoration-color: #800080">/</span> <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">20</span><span style="color: #000080; text-decoration-color: #000080"> ────────────────────────────────────────────────</span>
 </pre>
-</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">  <span style="color: #008000; text-decoration-color: #008000">himmelblau_2d</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  min: </span>4.5305<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  max: </span>890<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  mean: </span>219.002
+</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">  <span style="color: #008000; text-decoration-color: #008000">himmelblau_2d</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  min: </span>14.257<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  max: </span>890<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  mean: </span>306.916
 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  (15 pts sampled)</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #000080; text-decoration-color: #000080">───────────────────────────────────────────────────────────────────────────────────────────────────────────────────</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #c78b94; text-decoration-color: #c78b94">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 15                         </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008080; text-decoration-color: #008080">                    3.34582 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008080; text-decoration-color: #008080">                   1.66932 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008000; text-decoration-color: #008000">                   4.22643 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span>
+<span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 15                         </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008080; text-decoration-color: #008080">                        4.9 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008080; text-decoration-color: #008080">                         5 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008000; text-decoration-color: #008000">                    848.77 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span>
 <span style="color: #c78b94; text-decoration-color: #c78b94">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #c78b94; text-decoration-color: #c78b94">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 16                         </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008080; text-decoration-color: #008080">                    3.44582 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008080; text-decoration-color: #008080">                   1.56932 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008000; text-decoration-color: #008000">                    7.1593 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span>
+<span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 16                         </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008080; text-decoration-color: #008080">                          5 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008080; text-decoration-color: #008080">                       4.9 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008000; text-decoration-color: #008000">                    841.65 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span>
 <span style="color: #c78b94; text-decoration-color: #c78b94">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 17                         </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008080; text-decoration-color: #008080">                    3.16142 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008080; text-decoration-color: #008080">                   2.15856 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008000; text-decoration-color: #008000">                    2.0034 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span>
+<span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 17                         </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008080; text-decoration-color: #008080">                    2.98164 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008080; text-decoration-color: #008080">                   1.67044 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008000; text-decoration-color: #008000">                   1.70103 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span>
 <span style="color: #7a93a6; text-decoration-color: #7a93a6">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 18                         </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008080; text-decoration-color: #008080">                    3.16142 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008080; text-decoration-color: #008080">                   2.25856 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008000; text-decoration-color: #008000">                   3.16426 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span>
+<span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 18                         </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008080; text-decoration-color: #008080">                    2.98164 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008080; text-decoration-color: #008080">                   1.77044 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008000; text-decoration-color: #008000">                   0.89647 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span>
 <span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 19                         </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008080; text-decoration-color: #008080">                    3.26142 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008080; text-decoration-color: #008080">                   2.15856 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008000; text-decoration-color: #008000">                   4.07133 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span>
+<span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 19                         </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008080; text-decoration-color: #008080">                    3.08164 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008080; text-decoration-color: #008080">                   1.67044 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008000; text-decoration-color: #008000">                   1.30022 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span>
 <span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #000080; text-decoration-color: #000080">──────────────────────────────────────────────── </span>Iteration <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">15</span> <span style="color: #800080; text-decoration-color: #800080">/</span> <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">20</span><span style="color: #000080; text-decoration-color: #000080"> ────────────────────────────────────────────────</span>
 </pre>
-</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">  <span style="color: #008000; text-decoration-color: #008000">himmelblau_2d</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  min: </span>2.0034<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  max: </span>890<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  mean: </span>165.283
+</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">  <span style="color: #008000; text-decoration-color: #008000">himmelblau_2d</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  min: </span>0.89647<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  max: </span>890<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  mean: </span>314.903
 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  (20 pts sampled)</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #000080; text-decoration-color: #000080">───────────────────────────────────────────────────────────────────────────────────────────────────────────────────</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #e1c052; text-decoration-color: #e1c052">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 20                         </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008080; text-decoration-color: #008080">                    2.99234 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008080; text-decoration-color: #008080">                    1.8872 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008000; text-decoration-color: #008000">                  0.224244 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span>
+<span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 20                         </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008080; text-decoration-color: #008080">                    3.04378 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008080; text-decoration-color: #008080">                   2.00635 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span><span style="color: #008000; text-decoration-color: #008000">                  0.078214 </span><span style="color: #e1c052; text-decoration-color: #e1c052">┃</span>
 <span style="color: #e1c052; text-decoration-color: #e1c052">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 21                         </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                    3.09234 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                    1.8872 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008000; text-decoration-color: #008000">                  0.322087 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span>
+<span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 21                         </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                    3.04378 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                   2.10635 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008000; text-decoration-color: #008000">                  0.368497 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span>
 <span style="color: #8fa88b; text-decoration-color: #8fa88b">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 22                         </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                    2.99234 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                    1.9872 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008000; text-decoration-color: #008000">                 0.0068957 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span>
+<span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 22                         </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                    3.14378 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008080; text-decoration-color: #008080">                   2.00635 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span><span style="color: #008000; text-decoration-color: #008000">                   0.82024 </span><span style="color: #8fa88b; text-decoration-color: #8fa88b">┃</span>
 <span style="color: #8fa88b; text-decoration-color: #8fa88b">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #c78b94; text-decoration-color: #c78b94">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 23                         </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008080; text-decoration-color: #008080">                    2.96058 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008080; text-decoration-color: #008080">                   1.96338 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008000; text-decoration-color: #008000">                  0.107813 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span>
+<span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 23                         </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008080; text-decoration-color: #008080">                    2.98896 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008080; text-decoration-color: #008080">                   1.93239 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span><span style="color: #008000; text-decoration-color: #008000">                 0.0945476 </span><span style="color: #c78b94; text-decoration-color: #c78b94">┃</span>
 <span style="color: #c78b94; text-decoration-color: #c78b94">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 24                         </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008080; text-decoration-color: #008080">                    3.06058 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008080; text-decoration-color: #008080">                   1.96338 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008000; text-decoration-color: #008000">                  0.116402 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span>
+<span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 24                         </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008080; text-decoration-color: #008080">                    3.08896 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008080; text-decoration-color: #008080">                   1.93239 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008000; text-decoration-color: #008000">                  0.256053 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span>
 <span style="color: #7a93a6; text-decoration-color: #7a93a6">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #000080; text-decoration-color: #000080">──────────────────────────────────────────────── </span>Iteration <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">19</span> <span style="color: #800080; text-decoration-color: #800080">/</span> <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">20</span><span style="color: #000080; text-decoration-color: #000080"> ────────────────────────────────────────────────</span>
 </pre>
-</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">  <span style="color: #008000; text-decoration-color: #008000">himmelblau_2d</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  min: </span>0.0068957<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  max: </span>890<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  mean: </span>132.257
+</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">  <span style="color: #008000; text-decoration-color: #008000">himmelblau_2d</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  min: </span>0.078214<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  max: </span>890<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  mean: </span>251.987
 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">  (25 pts sampled)</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #000080; text-decoration-color: #000080">───────────────────────────────────────────────────────────────────────────────────────────────────────────────────</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 25                         </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008080; text-decoration-color: #008080">                    2.96058 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008080; text-decoration-color: #008080">                   2.06338 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008000; text-decoration-color: #008000">                 0.0770207 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span>
+<span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 25                         </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008080; text-decoration-color: #008080">                    2.98896 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008080; text-decoration-color: #008080">                   2.03239 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span><span style="color: #008000; text-decoration-color: #008000">                 0.0154361 </span><span style="color: #7a93a6; text-decoration-color: #7a93a6">┃</span>
 <span style="color: #7a93a6; text-decoration-color: #7a93a6">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃                            ┃                            ┃                           ┃                           ┃</span>
-<span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 26                         </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008080; text-decoration-color: #008080">                    2.95625 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008080; text-decoration-color: #008080">                   1.97535 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008000; text-decoration-color: #008000">                  0.101432 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span>
+<span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f"> 26                         </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008080; text-decoration-color: #008080">                    3.02682 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008080; text-decoration-color: #008080">                   1.98347 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span><span style="color: #008000; text-decoration-color: #008000">                 0.0225875 </span><span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┃</span>
 <span style="color: #9b8ba8; text-decoration-color: #9b8ba8">┡────────────────────────────╇────────────────────────────╇───────────────────────────╇───────────────────────────┩</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">
@@ -969,33 +969,33 @@
 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">┏━━━━━━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━━┳━━━━━┳━━━━━━━━━┳━━━━━━━━━┳━━━━━━━┓</span>
 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">┃</span><span style="font-weight: bold"> Name          </span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f">┃</span><span style="font-weight: bold"> Type    </span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f">┃</span><span style="font-weight: bold">       Min </span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f">┃</span><span style="font-weight: bold"> Max </span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f">┃</span><span style="font-weight: bold">    Mean </span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f">┃</span><span style="font-weight: bold">     Std </span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f">┃</span><span style="font-weight: bold"> Count </span><span style="color: #7f7f7f; text-decoration-color: #7f7f7f">┃</span>
 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">┡━━━━━━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━━╇━━━━━╇━━━━━━━━━╇━━━━━━━━━╇━━━━━━━┩</span>
-<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span> <span style="color: #008080; text-decoration-color: #008080">x1           </span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│ param   │</span>   -2.4821 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span>   5 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span> 2.64124 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span> 1.98349 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│    27 │</span>
-<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span> <span style="color: #008080; text-decoration-color: #008080">x2           </span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│ param   │</span>  -4.49383 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span>   5 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span> 1.46004 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span> 1.90634 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│    27 │</span>
-<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span> <span style="color: #008000; text-decoration-color: #008000">himmelblau_2d</span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│ outcome │</span> 0.0068957 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span> 890 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span> 122.467 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span> 272.813 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│    27 │</span>
+<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span> <span style="color: #008080; text-decoration-color: #008080">x1           </span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│ param   │</span>  -2.76512 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span>   5 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span> 2.84139 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span> 1.67632 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│    27 │</span>
+<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span> <span style="color: #008080; text-decoration-color: #008080">x2           </span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│ param   │</span>  -3.56244 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span>   5 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span> 1.91108 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span>  2.1819 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│    27 │</span>
+<span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span> <span style="color: #008000; text-decoration-color: #008000">himmelblau_2d</span> <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│ outcome │</span> 0.0154361 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span> 890 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span> 233.323 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│</span> 347.772 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">│    27 │</span>
 <span style="color: #7f7f7f; text-decoration-color: #7f7f7f">└───────────────┴─────────┴───────────┴─────┴─────────┴─────────┴───────┘</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #008000; text-decoration-color: #008000">────────────────────────────────────────────── </span><span style="font-weight: bold">Optimization Complete</span><span style="color: #008000; text-decoration-color: #008000"> ──────────────────────────────────────────────</span>
 </pre>
-</div><div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>('451796c2-82bf-40f1-aa8f-951fdfdd858c',
- '2fb535b6-b6c5-4160-a03c-a5ba025e45a5',
- 'b618afb7-ed04-430c-8021-1237e62a542a',
- '12b54ee5-d0b1-4040-b9d5-ac1f70483ba2',
- '93fd0222-c886-4645-8f05-d6b9d09d7245',
- '4b80e087-0911-443f-8697-20daafc44b6a',
- '6a88aaa9-4360-482e-a637-ae4e2dfdde7b',
- '16d915d2-7b71-41f2-bbe6-f148a4747a93',
- 'a97485bc-61fd-4dd7-bc1e-5d8869140738',
- '2957ec9f-88a8-4a03-85f4-f13d5eef1369',
- 'd589a524-4a68-4682-8b03-3438f716daad',
- '78235ccc-4ad6-4262-96ff-7bba2c8f3b68',
- '8534301c-5fa7-4a6d-84c2-6127cd64b422',
- '859b9e6e-47e7-4d4e-bd1b-111c51eee5e8',
- 'f297b01a-a8a4-4ee4-83e1-6fbcd4f8006e',
- 'd90d9512-245a-476b-b8e3-4e48253f1248',
- 'ed0e81cd-6f75-4643-b244-295ac7a04d7e',
- '9c6306a5-4874-4307-9b54-6df4b334987b',
- '88a5d657-9b86-4d20-a247-9003f7f304fc',
- '5c7bb034-b743-418a-86e1-1e936c18b75c')
+</div><div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>('9575a785-8624-480d-86de-1853d0e3d117',
+ 'eb0fb0b7-ef9f-4fce-abce-54f01db190d8',
+ '38f8c9c1-9dca-48de-b90b-38eac76a8e63',
+ 'a24db940-7f38-428e-a5db-6ab49bbd45ad',
+ '8a4b54ff-7df7-4a82-85e4-9dc679810de1',
+ 'ee9a3c1b-94c6-46dd-9092-d69d883261b6',
+ 'f0fb34ab-7b2d-47ac-a417-74c4d3553c33',
+ '4df86c56-2775-4f99-a518-c4f709ff0d70',
+ '23bce6f6-12f5-4ce4-9c6d-c5c181593a6d',
+ '7556f1f9-38ce-4eb4-ac2a-34ec0f43c803',
+ 'fd187ef5-9c9e-4b23-8331-3fdfd61d4574',
+ '1ec34cca-0071-46ac-b496-38200b6721d4',
+ 'f6a20831-54bc-43d0-9b0d-72309e5e8186',
+ '1adac989-3281-4b0d-a3df-bdf8b7ab25b8',
+ 'ba7e5e9c-dbec-466d-bdc8-1309fa553915',
+ 'fbda6d7a-5a73-446a-adf4-78925d26d05e',
+ '0e66a161-26c1-4282-af60-e78232e75acd',
+ 'b284fb8e-e267-4592-95c1-adff1389354e',
+ '9947472f-bdee-4edd-9024-035d04937d43',
+ '6bc573f8-c710-42f1-84f8-2c09a6183fbd')
 </pre></div>
 </div>
 </div>
@@ -1029,7 +1029,7 @@
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Text(0.5, 1.0, "Visualizing Scipy's traversal of Himmelblau")
 </pre></div>
 </div>
-<a class="reference internal image-reference" href="../_images/2aa9b16bff5a51fe8838d90252f8930f7eb2cfa307f39ba6cb8a7c999877dabe.png"><img alt="../_images/2aa9b16bff5a51fe8838d90252f8930f7eb2cfa307f39ba6cb8a7c999877dabe.png" class="align-center" src="../_images/2aa9b16bff5a51fe8838d90252f8930f7eb2cfa307f39ba6cb8a7c999877dabe.png" style="width: 100%;" />
+<a class="reference internal image-reference" href="../_images/662eb9a33de56ed8929061d40ef89ea0308c7258a7d7ac74eea25e4301a57356.png"><img alt="../_images/662eb9a33de56ed8929061d40ef89ea0308c7258a7d7ac74eea25e4301a57356.png" class="align-center" src="../_images/662eb9a33de56ed8929061d40ef89ea0308c7258a7d7ac74eea25e4301a57356.png" style="width: 100%;" />
 </a>
 </div>
 </div>
@@ -1059,12 +1059,12 @@
   <thead>
     <tr style="text-align: right;">
       <th></th>
-      <th>adaptive_acquisition_uid</th>
-      <th>x2</th>
       <th>x1</th>
-      <th>adaptive_suggestion_id</th>
-      <th>adaptive_iteration</th>
       <th>himmelblau_2d</th>
+      <th>adaptive_iteration</th>
+      <th>x2</th>
+      <th>adaptive_suggestion_id</th>
+      <th>adaptive_acquisition_uid</th>
     </tr>
     <tr>
       <th>time</th>
@@ -1078,247 +1078,247 @@
   </thead>
   <tbody>
     <tr>
-      <th>1.796680e+09</th>
-      <td>451796c2-82bf-40f1-aa8f-951fdfdd858c</td>
+      <th>1.796826e+09</th>
       <td>0.000000</td>
-      <td>0.000000</td>
-      <td>0</td>
-      <td>0</td>
       <td>170.000000</td>
+      <td>0</td>
+      <td>0.000000</td>
+      <td>0</td>
+      <td>9575a785-8624-480d-86de-1853d0e3d117</td>
     </tr>
     <tr>
-      <th>1.796680e+09</th>
-      <td>2fb535b6-b6c5-4160-a03c-a5ba025e45a5</td>
-      <td>-4.493828</td>
-      <td>-1.900352</td>
+      <th>1.796826e+09</th>
+      <td>2.424720</td>
+      <td>247.980338</td>
       <td>1</td>
+      <td>4.506739</td>
       <td>1</td>
-      <td>268.751174</td>
+      <td>eb0fb0b7-ef9f-4fce-abce-54f01db190d8</td>
     </tr>
     <tr>
-      <th>1.796680e+09</th>
-      <td>b618afb7-ed04-430c-8021-1237e62a542a</td>
-      <td>0.495123</td>
-      <td>3.088599</td>
+      <th>1.796826e+09</th>
+      <td>-2.765119</td>
+      <td>106.600707</td>
       <td>2</td>
+      <td>-0.365679</td>
       <td>2</td>
-      <td>14.373491</td>
+      <td>38f8c9c1-9dca-48de-b90b-38eac76a8e63</td>
     </tr>
     <tr>
-      <th>1.796680e+09</th>
-      <td>12b54ee5-d0b1-4040-b9d5-ac1f70483ba2</td>
-      <td>0.495123</td>
-      <td>-2.482096</td>
+      <th>1.796826e+09</th>
+      <td>1.747351</td>
+      <td>95.300152</td>
       <td>3</td>
+      <td>-0.365679</td>
       <td>3</td>
-      <td>104.192236</td>
+      <td>a24db940-7f38-428e-a5db-6ab49bbd45ad</td>
     </tr>
     <tr>
-      <th>1.796680e+09</th>
-      <td>93fd0222-c886-4645-8f05-d6b9d09d7245</td>
-      <td>-1.956486</td>
-      <td>-2.482096</td>
+      <th>1.796826e+09</th>
+      <td>1.747351</td>
+      <td>187.790246</td>
       <td>4</td>
+      <td>-3.562438</td>
       <td>4</td>
-      <td>78.151953</td>
+      <td>8a4b54ff-7df7-4a82-85e4-9dc679810de1</td>
     </tr>
     <tr>
-      <th>1.796680e+09</th>
-      <td>4b80e087-0911-443f-8697-20daafc44b6a</td>
-      <td>0.495123</td>
-      <td>3.088599</td>
+      <th>1.796826e+09</th>
+      <td>1.747351</td>
+      <td>95.300152</td>
       <td>5</td>
+      <td>-0.365679</td>
       <td>5</td>
-      <td>14.373491</td>
+      <td>ee9a3c1b-94c6-46dd-9092-d69d883261b6</td>
     </tr>
     <tr>
-      <th>1.796680e+09</th>
-      <td>6a88aaa9-4360-482e-a637-ae4e2dfdde7b</td>
-      <td>0.495123</td>
-      <td>3.188599</td>
+      <th>1.796826e+09</th>
+      <td>1.847351</td>
+      <td>88.439434</td>
       <td>6</td>
+      <td>-0.365679</td>
       <td>6</td>
-      <td>12.832226</td>
+      <td>f0fb34ab-7b2d-47ac-a417-74c4d3553c33</td>
     </tr>
     <tr>
-      <th>1.796680e+09</th>
-      <td>6a88aaa9-4360-482e-a637-ae4e2dfdde7b</td>
-      <td>0.595123</td>
-      <td>3.088599</td>
+      <th>1.796826e+09</th>
+      <td>1.747351</td>
+      <td>94.298023</td>
+      <td>6</td>
+      <td>-0.265679</td>
       <td>7</td>
-      <td>6</td>
-      <td>13.402867</td>
+      <td>f0fb34ab-7b2d-47ac-a417-74c4d3553c33</td>
     </tr>
     <tr>
-      <th>1.796680e+09</th>
-      <td>16d915d2-7b71-41f2-bbe6-f148a4747a93</td>
+      <th>1.796826e+09</th>
       <td>5.000000</td>
-      <td>5.000000</td>
-      <td>8</td>
-      <td>7</td>
       <td>890.000000</td>
+      <td>7</td>
+      <td>5.000000</td>
+      <td>8</td>
+      <td>4df86c56-2775-4f99-a518-c4f709ff0d70</td>
     </tr>
     <tr>
-      <th>1.796680e+09</th>
-      <td>a97485bc-61fd-4dd7-bc1e-5d8869140738</td>
-      <td>4.900000</td>
+      <th>1.796826e+09</th>
       <td>5.000000</td>
-      <td>9</td>
-      <td>8</td>
       <td>841.650100</td>
-    </tr>
-    <tr>
-      <th>1.796680e+09</th>
-      <td>a97485bc-61fd-4dd7-bc1e-5d8869140738</td>
-      <td>5.000000</td>
-      <td>4.900000</td>
-      <td>10</td>
       <td>8</td>
-      <td>848.770100</td>
-    </tr>
-    <tr>
-      <th>1.796680e+09</th>
-      <td>2957ec9f-88a8-4a03-85f4-f13d5eef1369</td>
-      <td>1.061703</td>
-      <td>3.328996</td>
-      <td>11</td>
+      <td>4.900000</td>
       <td>9</td>
-      <td>7.779423</td>
+      <td>23bce6f6-12f5-4ce4-9c6d-c5c181593a6d</td>
     </tr>
     <tr>
-      <th>1.796680e+09</th>
-      <td>d589a524-4a68-4682-8b03-3438f716daad</td>
-      <td>1.161703</td>
-      <td>3.328996</td>
-      <td>12</td>
+      <th>1.796826e+09</th>
+      <td>4.900000</td>
+      <td>848.770100</td>
+      <td>8</td>
+      <td>5.000000</td>
       <td>10</td>
-      <td>6.936467</td>
+      <td>23bce6f6-12f5-4ce4-9c6d-c5c181593a6d</td>
     </tr>
     <tr>
-      <th>1.796680e+09</th>
-      <td>d589a524-4a68-4682-8b03-3438f716daad</td>
-      <td>1.061703</td>
-      <td>3.428996</td>
-      <td>13</td>
-      <td>10</td>
-      <td>9.283491</td>
-    </tr>
-    <tr>
-      <th>1.796680e+09</th>
-      <td>78235ccc-4ad6-4262-96ff-7bba2c8f3b68</td>
-      <td>1.569317</td>
-      <td>3.345816</td>
-      <td>14</td>
+      <th>1.796826e+09</th>
+      <td>2.650438</td>
+      <td>17.652142</td>
+      <td>9</td>
+      <td>1.124084</td>
       <td>11</td>
-      <td>4.530502</td>
+      <td>7556f1f9-38ce-4eb4-ac2a-34ec0f43c803</td>
     </tr>
     <tr>
-      <th>1.796680e+09</th>
-      <td>8534301c-5fa7-4a6d-84c2-6127cd64b422</td>
-      <td>1.669317</td>
-      <td>3.345816</td>
-      <td>15</td>
+      <th>1.796826e+09</th>
+      <td>2.750438</td>
+      <td>14.256953</td>
+      <td>10</td>
+      <td>1.124084</td>
       <td>12</td>
-      <td>4.226431</td>
+      <td>fd187ef5-9c9e-4b23-8331-3fdfd61d4574</td>
     </tr>
     <tr>
-      <th>1.796680e+09</th>
-      <td>8534301c-5fa7-4a6d-84c2-6127cd64b422</td>
-      <td>1.569317</td>
-      <td>3.445816</td>
-      <td>16</td>
-      <td>12</td>
-      <td>7.159301</td>
-    </tr>
-    <tr>
-      <th>1.796680e+09</th>
-      <td>859b9e6e-47e7-4d4e-bd1b-111c51eee5e8</td>
-      <td>2.158564</td>
-      <td>3.161415</td>
-      <td>17</td>
+      <th>1.796826e+09</th>
+      <td>2.650438</td>
+      <td>15.697774</td>
+      <td>10</td>
+      <td>1.224084</td>
       <td>13</td>
-      <td>2.003399</td>
+      <td>fd187ef5-9c9e-4b23-8331-3fdfd61d4574</td>
     </tr>
     <tr>
-      <th>1.796680e+09</th>
-      <td>f297b01a-a8a4-4ee4-83e1-6fbcd4f8006e</td>
-      <td>2.258564</td>
-      <td>3.161415</td>
-      <td>18</td>
+      <th>1.796826e+09</th>
+      <td>5.000000</td>
+      <td>890.000000</td>
+      <td>11</td>
+      <td>5.000000</td>
       <td>14</td>
-      <td>3.164260</td>
+      <td>1ec34cca-0071-46ac-b496-38200b6721d4</td>
     </tr>
     <tr>
-      <th>1.796680e+09</th>
-      <td>f297b01a-a8a4-4ee4-83e1-6fbcd4f8006e</td>
-      <td>2.158564</td>
-      <td>3.261415</td>
-      <td>19</td>
-      <td>14</td>
-      <td>4.071335</td>
-    </tr>
-    <tr>
-      <th>1.796680e+09</th>
-      <td>d90d9512-245a-476b-b8e3-4e48253f1248</td>
-      <td>1.887197</td>
-      <td>2.992336</td>
-      <td>20</td>
+      <th>1.796826e+09</th>
+      <td>4.900000</td>
+      <td>848.770100</td>
+      <td>12</td>
+      <td>5.000000</td>
       <td>15</td>
-      <td>0.224244</td>
+      <td>f6a20831-54bc-43d0-9b0d-72309e5e8186</td>
     </tr>
     <tr>
-      <th>1.796680e+09</th>
-      <td>ed0e81cd-6f75-4643-b244-295ac7a04d7e</td>
-      <td>1.887197</td>
-      <td>3.092336</td>
-      <td>21</td>
+      <th>1.796826e+09</th>
+      <td>5.000000</td>
+      <td>841.650100</td>
+      <td>12</td>
+      <td>4.900000</td>
       <td>16</td>
-      <td>0.322087</td>
+      <td>f6a20831-54bc-43d0-9b0d-72309e5e8186</td>
     </tr>
     <tr>
-      <th>1.796680e+09</th>
-      <td>ed0e81cd-6f75-4643-b244-295ac7a04d7e</td>
-      <td>1.987197</td>
-      <td>2.992336</td>
-      <td>22</td>
-      <td>16</td>
-      <td>0.006896</td>
-    </tr>
-    <tr>
-      <th>1.796680e+09</th>
-      <td>9c6306a5-4874-4307-9b54-6df4b334987b</td>
-      <td>1.963383</td>
-      <td>2.960580</td>
-      <td>23</td>
+      <th>1.796826e+09</th>
+      <td>2.981637</td>
+      <td>1.701026</td>
+      <td>13</td>
+      <td>1.670441</td>
       <td>17</td>
-      <td>0.107813</td>
+      <td>1adac989-3281-4b0d-a3df-bdf8b7ab25b8</td>
     </tr>
     <tr>
-      <th>1.796680e+09</th>
-      <td>88a5d657-9b86-4d20-a247-9003f7f304fc</td>
-      <td>1.963383</td>
-      <td>3.060580</td>
-      <td>24</td>
+      <th>1.796826e+09</th>
+      <td>2.981637</td>
+      <td>0.896470</td>
+      <td>14</td>
+      <td>1.770441</td>
       <td>18</td>
-      <td>0.116402</td>
+      <td>ba7e5e9c-dbec-466d-bdc8-1309fa553915</td>
     </tr>
     <tr>
-      <th>1.796680e+09</th>
-      <td>88a5d657-9b86-4d20-a247-9003f7f304fc</td>
-      <td>2.063383</td>
-      <td>2.960580</td>
-      <td>25</td>
-      <td>18</td>
-      <td>0.077021</td>
-    </tr>
-    <tr>
-      <th>1.796680e+09</th>
-      <td>5c7bb034-b743-418a-86e1-1e936c18b75c</td>
-      <td>1.975351</td>
-      <td>2.956255</td>
-      <td>26</td>
+      <th>1.796826e+09</th>
+      <td>3.081637</td>
+      <td>1.300223</td>
+      <td>14</td>
+      <td>1.670441</td>
       <td>19</td>
-      <td>0.101432</td>
+      <td>ba7e5e9c-dbec-466d-bdc8-1309fa553915</td>
+    </tr>
+    <tr>
+      <th>1.796826e+09</th>
+      <td>3.043782</td>
+      <td>0.078214</td>
+      <td>15</td>
+      <td>2.006353</td>
+      <td>20</td>
+      <td>fbda6d7a-5a73-446a-adf4-78925d26d05e</td>
+    </tr>
+    <tr>
+      <th>1.796826e+09</th>
+      <td>3.043782</td>
+      <td>0.368497</td>
+      <td>16</td>
+      <td>2.106353</td>
+      <td>21</td>
+      <td>0e66a161-26c1-4282-af60-e78232e75acd</td>
+    </tr>
+    <tr>
+      <th>1.796826e+09</th>
+      <td>3.143782</td>
+      <td>0.820240</td>
+      <td>16</td>
+      <td>2.006353</td>
+      <td>22</td>
+      <td>0e66a161-26c1-4282-af60-e78232e75acd</td>
+    </tr>
+    <tr>
+      <th>1.796826e+09</th>
+      <td>2.988964</td>
+      <td>0.094548</td>
+      <td>17</td>
+      <td>1.932393</td>
+      <td>23</td>
+      <td>b284fb8e-e267-4592-95c1-adff1389354e</td>
+    </tr>
+    <tr>
+      <th>1.796826e+09</th>
+      <td>3.088964</td>
+      <td>0.256053</td>
+      <td>18</td>
+      <td>1.932393</td>
+      <td>24</td>
+      <td>9947472f-bdee-4edd-9024-035d04937d43</td>
+    </tr>
+    <tr>
+      <th>1.796826e+09</th>
+      <td>2.988964</td>
+      <td>0.015436</td>
+      <td>18</td>
+      <td>2.032393</td>
+      <td>25</td>
+      <td>9947472f-bdee-4edd-9024-035d04937d43</td>
+    </tr>
+    <tr>
+      <th>1.796826e+09</th>
+      <td>3.026825</td>
+      <td>0.022587</td>
+      <td>19</td>
+      <td>1.983474</td>
+      <td>26</td>
+      <td>6bc573f8-c710-42f1-84f8-2c09a6183fbd</td>
     </tr>
   </tbody>
 </table>
@@ -1331,7 +1331,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>[25, {'x1': np.float64(2.9562548322446744), 'x2': np.float64(1.975350704135011)}, {'himmelblau_2d': np.float64(0.1078133460552203)}]
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>[22, {'x1': np.float64(3.0268246020310734), 'x2': np.float64(1.983473727774896)}, {'himmelblau_2d': np.float64(0.07821395891609383)}]
 </pre></div>
 </div>
 </div>
@@ -1441,8 +1441,8 @@
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
-<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -1475,7 +1475,7 @@
         <div class="footer-item">
 <p class="theme-version">
   <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
-  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.24.0.
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
 </p></div>
       
     </div>
