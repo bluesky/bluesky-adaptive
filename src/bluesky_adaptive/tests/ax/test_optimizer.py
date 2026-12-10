@@ -523,11 +523,10 @@ def test_ax_optimizer_describes_the_current_search_space_and_each_metric_with_it
     }
 
 
-def test_ax_optimizer_reports_points_as_ax_stored_them():
+def test_ax_optimizer_reports_points_with_outcomes_parsed_as_ax_ingests_them():
     optimizer = _recorded_optimizer()
     first, second = optimizer.suggest(num_points=2)
-    outcomes = [{"_id": first["_id"], "y": 2.0, "c": (0.5, 0.1)}, {"_id": second["_id"], "y": (3.0, None)}]
-    optimizer.ingest(outcomes)
+    outcomes = [{"_id": second["_id"], "y": (3.0, None)}, {"_id": first["_id"], "y": 2.0, "c": (0.5, 0.1), "z": 7}]
 
     (first_id, first_parameters, first_outcomes), (second_id, _, second_outcomes) = optimizer.report_points(
         [first, second], outcomes
@@ -535,30 +534,11 @@ def test_ax_optimizer_reports_points_as_ax_stored_them():
 
     assert (first_id, second_id) == (first["_id"], second["_id"])
     assert first_parameters == {k: v for k, v in first.items() if k != "_id"}
-    assert {**first_parameters, **first_outcomes}.keys() == optimizer.describe_points().keys()
-    assert (first_outcomes["y"], first_outcomes["c"], first_outcomes["c_sem"]) == (2.0, 0.5, 0.1)
+    assert (first_outcomes["y"], first_outcomes["c"], first_outcomes["c_sem"], first_outcomes["z"]) == (2.0, 0.5, 0.1, 7.0)
     assert np.isnan(first_outcomes["y_sem"])
     assert second_outcomes["y"] == 3.0
     assert all(np.isnan(second_outcomes[field]) for field in ("y_sem", "c", "c_sem"))
-
-
-def test_ax_optimizer_report_points_raises_for_a_baseline_that_was_not_ingested():
-    optimizer = _recorded_optimizer()
-    optimizer.ingest([{"x": 2.0, "n": 1, "mode": "fast", "y": 5.0, "c": 0.0}])
-
-    with pytest.raises(KeyError):
-        optimizer.report_points([{"_id": "baseline", "x": 1.0, "n": 2, "mode": "fine"}], [{"_id": "baseline", "y": 4.0}])
-
-
-def test_ax_optimizer_reports_the_ingested_baseline():
-    optimizer = _recorded_optimizer()
-    baseline = {"_id": "baseline", "x": 1.0, "n": 2, "mode": "fine"}
-    optimizer.ingest([{**baseline, "y": 4.0, "c": 0.0}])
-    optimizer.ingest([{"x": 2.0, "n": 1, "mode": "fast", "y": 5.0, "c": 0.0}])
-
-    ((point_id, parameters, outcomes),) = optimizer.report_points([baseline], [{"_id": "baseline", "y": 4.0, "c": 0.0}])
-
-    assert (point_id, parameters, outcomes["y"]) == ("baseline", {"x": 1.0, "n": 2, "mode": "fine"}, 4.0)
+    assert "z" not in second_outcomes
 
 
 def test_ax_optimizer_rejects_a_metric_named_like_another_metrics_standard_error():

@@ -2,10 +2,13 @@
 
 import math
 from collections.abc import Hashable, Mapping, Sequence
-from typing import Any, Literal, cast
+from typing import Any, Literal
 
 from ax import ChoiceParameterConfig, Client, RangeParameterConfig, TOutcome, TParameterization
 from ax.core import MultiObjectiveOptimizationConfig
+
+# Ax's parser of one metric's outcome, reused so that reported outcomes match what Ax ingests.
+from ax.core.evaluations_to_data import _validate_and_extract_single_metric_data  # noqa: PLC2701
 from ax.core.parameter import ChoiceParameter, Parameter, ParameterType, RangeParameter
 from ax.core.trial_status import TrialStatus
 from ax.core.types import TParamValue
@@ -201,62 +204,45 @@ class AxOptimizer(
 
     def report_points(
         self, suggestions: Sequence[Mapping], outcomes: Sequence[Mapping]
-    ) -> list[tuple[Hashable, dict[str, TParamValue], dict[str, float]]]:
+    ) -> list[tuple[Hashable, dict[str, Any], dict[str, float]]]:
         """
-        Report ingested points as Ax stored them, so that Ax's handling of ``(mean, sem)`` outcomes is not repeated.
+        Report points with each outcome parsed as Ax ingests it.
 
-        The outcomes hold each metric's mean ``m`` and standard error ``m_sem``, NaN for a metric without data for
-        the point or without a standard error.
+        The outcomes hold the mean ``m`` and standard error ``m_sem`` of each metric of the experiment and each
+        outcome, NaN for a metric that the outcome lacks or a standard error it does not give.
 
         Parameters
         ----------
         suggestions : Sequence[Mapping]
-            The ingested suggestions. Each ``"_id"`` is a trial index, or ``"baseline"`` for the baseline trial.
+            The evaluated suggestions.
         outcomes : Sequence[Mapping]
-            Their outcomes. Not used: the outcomes are read from the experiment.
+            Their outcomes, matched by ``"_id"``.
 
         Returns
         -------
-        list[tuple[Hashable, dict[str, TParamValue], dict[str, float]]]
-            For each suggestion, in order, a tuple of its ID, the trial's parameters, and its outcomes.
+        list[tuple[Hashable, dict[str, Any], dict[str, float]]]
+            For each suggestion, in order, a tuple of its ID, its parameters, and its outcomes.
 
         Raises
         ------
-        KeyError
-            If an ID is not a trial of the experiment, or is ``"baseline"`` and no baseline was ingested.
+        ax.exceptions.core.UserInputError
+            If an outcome value is neither a number nor a ``(mean, sem)`` pair.
         """
-        experiment = self._client._experiment
-        ids = [suggestion[ID_KEY] for suggestion in suggestions]
-        trial_indices = [self._trial_index(point_id) for point_id in ids]
-        data = experiment.lookup_data(trial_indices=trial_indices).df
-        observed = {
-            (trial_index, metric): (mean, sem)
-            for trial_index, metric, mean, sem in zip(
-                data["trial_index"], data["metric_name"], data["mean"], data["sem"], strict=True
-            )
-        }
-        points: list[tuple[Hashable, dict[str, TParamValue], dict[str, float]]] = []
-        for point_id, trial_index in zip(ids, trial_indices, strict=True):
-            stored: dict[str, float] = {}
-            for metric in experiment.metrics:
-                mean, sem = observed.get((trial_index, metric), (math.nan, math.nan))
-                stored[metric] = float(mean)
-                stored[f"{metric}{_SEM_SUFFIX}"] = float(sem)
-            points.append((point_id, dict(experiment.trials[trial_index].arms[0].parameters), stored))
+        metrics = self._client._experiment.metrics
+        outcome_by_id = {outcome[ID_KEY]: outcome for outcome in outcomes}
+        points: list[tuple[Hashable, dict[str, Any], dict[str, float]]] = []
+        for suggestion in suggestions:
+            point_id = suggestion[ID_KEY]
+            outcome = {key: value for key, value in outcome_by_id[point_id].items() if key != ID_KEY}
+            reported: dict[str, float] = {}
+            for metric in dict.fromkeys([*metrics, *outcome]):
+                mean, sem = (
+                    _validate_and_extract_single_metric_data(outcome[metric]) if metric in outcome else (math.nan, None)
+                )
+                reported[metric] = mean
+                reported[f"{metric}{_SEM_SUFFIX}"] = math.nan if sem is None else sem
+            points.append((point_id, {key: value for key, value in suggestion.items() if key != ID_KEY}, reported))
         return points
-
-    def _trial_index(self, point_id: Hashable) -> int:
-        """Return the index of the trial that :meth:`ingest` completed for a point's ``"_id"``."""
-        if point_id != "baseline":
-            return cast(int, point_id)
-        experiment = self._client._experiment
-        # attach_baseline makes the baseline trial's arm the status quo, which Ax then keeps for the experiment.
-        status_quo = experiment.status_quo
-        if status_quo is None:
-            raise KeyError("No baseline has been ingested.")
-        return next(
-            index for index, trial in experiment.trials.items() if trial.arms and trial.arms[0].name == status_quo.name
-        )
 
     @property
     def metadata(self) -> dict[str, Any]:

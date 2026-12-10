@@ -41,9 +41,9 @@ Breaking Changes
   outcomes that its ``report_points(suggestions, outcomes)`` returns after each step is ingested, instead of the
   suggestions and outcomes. A field that it reports but did not describe then is not recorded, and a warning is logged
   (`#82 <https://github.com/bluesky/bluesky-adaptive/issues/82>`_).
-* ``AxOptimizer`` implements ``ReportsPoints`` by reading what Ax stored. Its optimization runs record each parameter
-  as Ax stored it and, for each metric ``m`` of the experiment, its mean as ``m`` and its standard error as ``m_sem``,
-  NaN when the evaluation gave none. Ax adds an outcome that is not one of the experiment's metrics as a tracking
+* ``AxOptimizer`` implements ``ReportsPoints``. Its optimization runs record each suggested parameter and, for each
+  metric ``m`` of the experiment, its mean as ``m`` and its standard error as ``m_sem``, parsed as Ax ingests outcomes
+  and NaN when the evaluation gave none. Ax adds an outcome that is not one of the experiment's metrics as a tracking
   metric when it is ingested, so one that first appears after a run's first step is recorded from the next run on;
   configure it beforehand, for example with ``ax_client.configure_tracking_metrics``, to record it in every run.
 * Removed ``OptimizationCallbackRouter``, ``optimize_step`` (use ``optimize`` with ``iterations=1``),

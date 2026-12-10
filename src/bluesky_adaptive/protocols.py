@@ -151,7 +151,7 @@ class ReportsPoints(Protocol):
         self, suggestions: Sequence[Mapping], outcomes: Sequence[Mapping]
     ) -> Sequence[tuple[Any, Mapping, Mapping]]:
         """
-        Report the parameters and outcomes of evaluated points.
+        Report the parameters and outcomes of evaluated points, whether or not they have been ingested.
 
         Parameters
         ----------
