@@ -7,6 +7,7 @@ from typing import Any, Generic, Literal, Protocol, TypeVar, runtime_checkable
 
 from bluesky.protocols import EventCollectable, EventPageCollectable, Flyable, HasName, Movable, Readable
 from bluesky.utils import MsgGenerator, plan
+from event_model import DataKey
 
 
 @runtime_checkable
@@ -128,6 +129,55 @@ class Checkpointable(Protocol):
 
     def checkpoint(self) -> None:
         """Write the object's state to persistent storage."""
+        ...
+
+
+@runtime_checkable
+class ReportsPoints(Protocol):
+    """An optimizer that reports evaluated points as structured parameters and outcomes."""
+
+    def describe_points(self) -> dict[str, DataKey]:
+        """
+        Describe every parameter and outcome field that :meth:`report_points` reports.
+
+        Returns
+        -------
+        dict[str, DataKey]
+            The data key of each field, keyed by field name.
+        """
+        ...
+
+    def report_points(
+        self, suggestions: Sequence[Mapping], outcomes: Sequence[Mapping]
+    ) -> Sequence[tuple[Any, Mapping, Mapping]]:
+        """
+        Report the parameters and outcomes of evaluated points, whether or not they have been ingested.
+
+        Parameters
+        ----------
+        suggestions : Sequence[Mapping]
+            The evaluated suggestions, each with an ``"_id"``.
+        outcomes : Sequence[Mapping]
+            Their outcomes, matched to the suggestions by ``"_id"``.
+
+        Returns
+        -------
+        Sequence[tuple[Any, Mapping, Mapping]]
+            For each suggestion, in order, a tuple of:
+              - the ``"_id"``
+              - its parameters
+              - its outcomes
+        """
+        ...
+
+
+@runtime_checkable
+class HasMetadata(Protocol):
+    """An optimizer with metadata to record in the start document of its optimization runs."""
+
+    @property
+    def metadata(self) -> Mapping[str, Any]:
+        """JSON-serializable metadata, read when each optimization run starts."""
         ...
 
 

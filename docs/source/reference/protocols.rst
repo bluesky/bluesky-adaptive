@@ -97,3 +97,21 @@ Checkpointable
    :undoc-members:
    :show-inheritance:
    :inherited-members:
+
+ReportsPoints
+-------------
+
+.. autoclass:: bluesky_adaptive.protocols.ReportsPoints
+   :members:
+   :undoc-members:
+   :show-inheritance:
+   :inherited-members:
+
+HasMetadata
+-----------
+
+.. autoclass:: bluesky_adaptive.protocols.HasMetadata
+   :members:
+   :undoc-members:
+   :show-inheritance:
+   :inherited-members:

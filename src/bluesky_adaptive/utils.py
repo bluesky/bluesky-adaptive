@@ -10,7 +10,15 @@ import networkx as nx
 import numpy as np
 from bluesky.utils import MsgGenerator
 
-from .protocols import ID_KEY, Actuator, Checkpointable, OptimizationProblem, Optimizer, QueueserverOptimizationProblem
+from .protocols import (
+    ID_KEY,
+    Actuator,
+    Checkpointable,
+    HasMetadata,
+    OptimizationProblem,
+    Optimizer,
+    QueueserverOptimizationProblem,
+)
 
 
 def _unpack_for_list_scan(suggestions: Sequence[Mapping], actuators: Sequence[Actuator]) -> list[Any]:
@@ -216,11 +224,7 @@ def collect_optimization_metadata(
     }
     # Duplicate to preserve back-compat. Change only on v2 release. All new keys added here
     # should go under "bluesky-adaptive".
-    return {
-        **metadata,
-        "bluesky-adaptive": {
-            "optimization_uid": optimization_problem.optimization_uid,
-            "entry_point": entry_point,
-            **metadata,
-        },
-    }
+    adaptive_metadata = {"optimization_uid": optimization_problem.optimization_uid, "entry_point": entry_point, **metadata}
+    if isinstance(optimization_problem.optimizer, HasMetadata):
+        adaptive_metadata["optimizer_metadata"] = dict(optimization_problem.optimizer.metadata)
+    return {**metadata, "bluesky-adaptive": adaptive_metadata}
