@@ -1,7 +1,7 @@
 """Protocols that bridge between optimizer backends and Bluesky."""
 
 import uuid
-from collections.abc import Callable, Hashable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Generic, Literal, Protocol, TypeVar, runtime_checkable
 
@@ -133,12 +133,12 @@ class Checkpointable(Protocol):
 
 
 @runtime_checkable
-class StoresPoints(Protocol):
-    """An optimizer that reports the parameters and outcomes it stored for ingested points."""
+class ReportsPoints(Protocol):
+    """An optimizer that reports evaluated points as structured parameters and outcomes."""
 
     def describe_points(self) -> dict[str, DataKey]:
         """
-        Describe every parameter and outcome field that :meth:`get_points` reports.
+        Describe every parameter and outcome field that :meth:`report_points` reports.
 
         Returns
         -------
@@ -147,19 +147,23 @@ class StoresPoints(Protocol):
         """
         ...
 
-    def get_points(self, ids: Sequence[Hashable]) -> Sequence[tuple[Any, Mapping, Mapping]]:
+    def report_points(
+        self, suggestions: Sequence[Mapping], outcomes: Sequence[Mapping]
+    ) -> Sequence[tuple[Any, Mapping, Mapping]]:
         """
-        Get the parameters and outcomes stored for ingested points.
+        Report the parameters and outcomes of evaluated points.
 
         Parameters
         ----------
-        ids : Sequence[Hashable]
-            The ``"_id"`` of each point.
+        suggestions : Sequence[Mapping]
+            The evaluated suggestions, each with an ``"_id"``.
+        outcomes : Sequence[Mapping]
+            Their outcomes, matched to the suggestions by ``"_id"``.
 
         Returns
         -------
         Sequence[tuple[Any, Mapping, Mapping]]
-            For each ID, in order, a tuple of:
+            For each suggestion, in order, a tuple of:
               - the ``"_id"``
               - its parameters
               - its outcomes

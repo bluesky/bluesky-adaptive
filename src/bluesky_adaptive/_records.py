@@ -78,7 +78,7 @@ class RunRecorder:
     ``"parameters"`` and the outcome fields under ``"outcomes"``.
 
     :meth:`record` infers the fields from the first recorded step. :meth:`record_points` records the points an
-    optimizer stored with the fields of :attr:`data_keys`.
+    optimizer reported with the fields of :attr:`data_keys`.
 
     Every callback receives every later document even if another callback raises: the first exception
     is raised once the documents have reached all callbacks, and later ones are logged. If a callback
@@ -198,9 +198,9 @@ class RunRecorder:
 
     def record_points(self, iteration: int, acquisition_uid: Any, points: Sequence[tuple[Any, Mapping, Mapping]]) -> None:
         """
-        Record the points an optimizer stored, one event per point, with the fields of :attr:`data_keys`.
+        Record the points an optimizer reported, one event per point, with the fields of :attr:`data_keys`.
 
-        A stored field that is not in :attr:`data_keys` is not recorded, with a warning the first time.
+        A reported field that is not in :attr:`data_keys` is not recorded, with a warning the first time.
 
         Parameters
         ----------
@@ -210,22 +210,22 @@ class RunRecorder:
             The value returned by the acquisition plan. Recorded as is if it is a string, otherwise as
             its ``repr``.
         points : Sequence[tuple[Any, Mapping, Mapping]]
-            The ``(id, parameters, outcomes)`` of each point, as ``StoresPoints.get_points`` returns them.
+            The ``(id, parameters, outcomes)`` of each point, as ``ReportsPoints.report_points`` returns them.
         """
         # The loop sets data_keys from describe_points() before recording a run's first points.
         data_keys = cast(dict[str, DataKey], self._data_keys)
         rows: list[dict[str, Any]] = []
         for point_id, parameters, outcomes in points:
-            stored = {**parameters, **outcomes}
-            undescribed = sorted(stored.keys() - data_keys.keys() - self._undescribed)
+            reported = {**parameters, **outcomes}
+            undescribed = sorted(reported.keys() - data_keys.keys() - self._undescribed)
             if undescribed:
                 self._undescribed.update(undescribed)
                 logger.warning(
-                    "The optimizer stored %r, which are not in this run's data keys, so this run does not record "
+                    "The optimizer reported %r, which are not in this run's data keys, so this run does not record "
                     "them. Declare them before a run's first step is ingested to record them.",
                     undescribed,
                 )
-            values = {key: stored[key] for key in data_keys if key in stored}
+            values = {key: reported[key] for key in data_keys if key in reported}
             rows.append({**_bookkeeping(point_id, iteration, acquisition_uid), **values})
         if not rows:
             return

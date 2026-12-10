@@ -18,7 +18,7 @@ from ..protocols import (
     Checkpointable,
     HasMetadata,
     Optimizer,
-    StoresPoints,
+    ReportsPoints,
     SupportsStoppingCriteria,
     TrialFaultAware,
 )
@@ -54,7 +54,7 @@ class AxOptimizer(
     CanRegisterSuggestions,
     TrialFaultAware,
     SupportsStoppingCriteria,
-    StoresPoints,
+    ReportsPoints,
     HasMetadata,
 ):
     """
@@ -172,7 +172,7 @@ class AxOptimizer(
 
     def describe_points(self) -> dict[str, DataKey]:
         """
-        Describe the fields that :meth:`get_points` reports: each parameter, and each metric's mean and standard error.
+        Describe the fields that :meth:`report_points` reports: each parameter, and each metric's mean and standard error.
 
         A metric ``m`` is reported as ``m``, its mean, and ``m_sem``, its standard error. Range parameters carry
         their bounds as control limits, and string choice parameters their choices.
@@ -199,22 +199,26 @@ class AxOptimizer(
                 data_keys[field] = DataKey(source=_SOURCE, dtype="number", shape=[], dtype_numpy="<f8")
         return data_keys
 
-    def get_points(self, ids: Sequence[Hashable]) -> list[tuple[Hashable, dict[str, TParamValue], dict[str, float]]]:
+    def report_points(
+        self, suggestions: Sequence[Mapping], outcomes: Sequence[Mapping]
+    ) -> list[tuple[Hashable, dict[str, TParamValue], dict[str, float]]]:
         """
-        Get the parameters and outcomes that Ax stored for ingested points.
+        Report ingested points as Ax stored them, so that Ax's handling of ``(mean, sem)`` outcomes is not repeated.
 
         The outcomes hold each metric's mean ``m`` and standard error ``m_sem``, NaN for a metric without data for
         the point or without a standard error.
 
         Parameters
         ----------
-        ids : Sequence[Hashable]
-            The ``"_id"`` of each point: a trial index, or ``"baseline"`` for the baseline trial.
+        suggestions : Sequence[Mapping]
+            The ingested suggestions. Each ``"_id"`` is a trial index, or ``"baseline"`` for the baseline trial.
+        outcomes : Sequence[Mapping]
+            Their outcomes. Not used: the outcomes are read from the experiment.
 
         Returns
         -------
         list[tuple[Hashable, dict[str, TParamValue], dict[str, float]]]
-            For each ID, in order, a tuple of the ID, the trial's parameters, and its outcomes.
+            For each suggestion, in order, a tuple of its ID, the trial's parameters, and its outcomes.
 
         Raises
         ------
@@ -222,6 +226,7 @@ class AxOptimizer(
             If an ID is not a trial of the experiment, or is ``"baseline"`` and no baseline was ingested.
         """
         experiment = self._client._experiment
+        ids = [suggestion[ID_KEY] for suggestion in suggestions]
         trial_indices = [self._trial_index(point_id) for point_id in ids]
         data = experiment.lookup_data(trial_indices=trial_indices).df
         observed = {
@@ -232,12 +237,12 @@ class AxOptimizer(
         }
         points: list[tuple[Hashable, dict[str, TParamValue], dict[str, float]]] = []
         for point_id, trial_index in zip(ids, trial_indices, strict=True):
-            outcomes: dict[str, float] = {}
+            stored: dict[str, float] = {}
             for metric in experiment.metrics:
                 mean, sem = observed.get((trial_index, metric), (math.nan, math.nan))
-                outcomes[metric] = float(mean)
-                outcomes[f"{metric}{_SEM_SUFFIX}"] = float(sem)
-            points.append((point_id, dict(experiment.trials[trial_index].arms[0].parameters), outcomes))
+                stored[metric] = float(mean)
+                stored[f"{metric}{_SEM_SUFFIX}"] = float(sem)
+            points.append((point_id, dict(experiment.trials[trial_index].arms[0].parameters), stored))
         return points
 
     def _trial_index(self, point_id: Hashable) -> int:

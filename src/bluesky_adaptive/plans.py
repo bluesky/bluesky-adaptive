@@ -21,8 +21,8 @@ from .protocols import (
     CanRegisterSuggestions,
     DocumentCallback,
     OptimizationProblem,
+    ReportsPoints,
     Sensor,
-    StoresPoints,
     SupportsStoppingCriteria,
     TrialFaultAware,
     TUid,
@@ -237,10 +237,10 @@ def optimize(
             )
             yield from call_in_thread(optimizer.ingest, outcomes)
             # Recorded after ingesting, so that a failing callback cannot cost the optimizer an evaluated step.
-            if isinstance(optimizer, StoresPoints):
+            if isinstance(optimizer, ReportsPoints):
                 if recorder.data_keys is None:
                     recorder.data_keys = yield from call_in_thread(optimizer.describe_points)
-                points = yield from call_in_thread(optimizer.get_points, [suggestion[ID_KEY] for suggestion in suggestions])
+                points = yield from call_in_thread(optimizer.report_points, suggestions, outcomes)
                 recorder.record_points(iteration, uid, points)
             else:
                 recorder.record(iteration, uid, suggestions, outcomes)
@@ -467,9 +467,9 @@ def sample_suggestions(
         optimizer = optimization_problem.optimizer
         yield from call_in_thread(optimizer.ingest, outcomes)
         # Recorded after ingesting, so that a failing callback cannot cost the optimizer the evaluated points.
-        if isinstance(optimizer, StoresPoints):
+        if isinstance(optimizer, ReportsPoints):
             recorder.data_keys = yield from call_in_thread(optimizer.describe_points)
-            points = yield from call_in_thread(optimizer.get_points, [suggestion[ID_KEY] for suggestion in suggestions])
+            points = yield from call_in_thread(optimizer.report_points, suggestions, outcomes)
             recorder.record_points(-1, uid, points)
         else:
             recorder.record(-1, uid, suggestions, outcomes)
@@ -544,10 +544,10 @@ def acquire_baseline(
         _validate_outcomes(outcomes, points)
         yield from call_in_thread(optimizer.ingest, [{**outcomes[0], **parameterization_copy}])
         # Recorded after ingesting, so that a failing callback cannot cost the optimizer the baseline.
-        if isinstance(optimizer, StoresPoints):
+        if isinstance(optimizer, ReportsPoints):
             recorder.data_keys = yield from call_in_thread(optimizer.describe_points)
-            stored_points = yield from call_in_thread(optimizer.get_points, [parameterization_copy[ID_KEY]])
-            recorder.record_points(-1, uid, stored_points)
+            reported = yield from call_in_thread(optimizer.report_points, points, outcomes)
+            recorder.record_points(-1, uid, reported)
         else:
             recorder.record(-1, uid, points, outcomes)
     except BaseException as error:

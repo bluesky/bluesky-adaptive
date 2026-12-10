@@ -36,16 +36,16 @@ Breaking Changes
   ``repr``. The descriptor's ``object_keys`` name the parameter (``"parameters"``) and outcome (``"outcomes"``)
   fields instead of ``DataKey`` ``source`` values. Parameter and outcome names must not start with ``adaptive_``,
   and a parameter and an outcome must not share a name.
-* Optimization runs of an optimizer that implements the new ``bluesky_adaptive.protocols.StoresPoints`` record the
+* Optimization runs of an optimizer that implements the new ``bluesky_adaptive.protocols.ReportsPoints`` record the
   fields that its ``describe_points()`` returns once the run's first step is ingested, with the parameters and
-  outcomes that its ``get_points(ids)`` returns after each step is ingested, instead of the suggestions and outcomes.
-  A field that it stores but did not describe then is not recorded, and a warning is logged
+  outcomes that its ``report_points(suggestions, outcomes)`` returns after each step is ingested, instead of the
+  suggestions and outcomes. A field that it reports but did not describe then is not recorded, and a warning is logged
   (`#82 <https://github.com/bluesky/bluesky-adaptive/issues/82>`_).
-* ``AxOptimizer`` implements ``StoresPoints``. Its optimization runs record each parameter as Ax stored it and, for
-  each metric ``m`` of the experiment, its mean as ``m`` and its standard error as ``m_sem``, NaN when the evaluation
-  gave none. Ax adds an outcome that is not one of the experiment's metrics as a tracking metric when it is ingested,
-  so one that first appears after a run's first step is recorded from the next run on; configure it beforehand, for
-  example with ``ax_client.configure_tracking_metrics``, to record it in every run.
+* ``AxOptimizer`` implements ``ReportsPoints`` by reading what Ax stored. Its optimization runs record each parameter
+  as Ax stored it and, for each metric ``m`` of the experiment, its mean as ``m`` and its standard error as ``m_sem``,
+  NaN when the evaluation gave none. Ax adds an outcome that is not one of the experiment's metrics as a tracking
+  metric when it is ingested, so one that first appears after a run's first step is recorded from the next run on;
+  configure it beforehand, for example with ``ax_client.configure_tracking_metrics``, to record it in every run.
 * Removed ``OptimizationCallbackRouter``, ``optimize_step`` (use ``optimize`` with ``iterations=1``),
   ``plan_stubs.read_step``, ``utils.InferredReadable``, ``utils.Source``, the ``readable_cache`` argument of
   ``optimize``, ``optimize_in_run``, and ``sample_suggestions``, and the ``plans.OPTIMIZE_RUN_KEY``,

@@ -36,7 +36,7 @@ from .protocols import (
     CanRegisterSuggestions,
     DocumentCallback,
     QueueserverOptimizationProblem,
-    StoresPoints,
+    ReportsPoints,
     TrialFaultAware,
 )
 from .utils import _maybe_checkpoint, _validate_outcomes, _validate_suggestions, collect_optimization_metadata
@@ -492,10 +492,10 @@ class QueueserverOptimizationRunner:
         # Ingested suggestions are no longer in flight.
         self._state.current_suggestions = []
         # Recorded after ingesting, so that a failing callback cannot cost the optimizer an evaluated step.
-        if isinstance(optimizer, StoresPoints):
+        if isinstance(optimizer, ReportsPoints):
             if self._recorder.data_keys is None:
                 self._recorder.data_keys = await asyncio.to_thread(optimizer.describe_points)
-            points = await asyncio.to_thread(optimizer.get_points, [suggestion[ID_KEY] for suggestion in suggestions])
+            points = await asyncio.to_thread(optimizer.report_points, suggestions, outcomes)
             self._recorder.record_points(self._state.record_iteration, item_uid, points)
         else:
             self._recorder.record(self._state.record_iteration, item_uid, suggestions, outcomes)

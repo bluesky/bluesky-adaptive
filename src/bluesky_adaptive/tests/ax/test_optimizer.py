@@ -523,13 +523,14 @@ def test_ax_optimizer_describes_the_current_search_space_and_each_metric_with_it
     }
 
 
-def test_ax_optimizer_gets_points_as_ax_stored_them():
+def test_ax_optimizer_reports_points_as_ax_stored_them():
     optimizer = _recorded_optimizer()
     first, second = optimizer.suggest(num_points=2)
-    optimizer.ingest([{"_id": first["_id"], "y": 2.0, "c": (0.5, 0.1)}, {"_id": second["_id"], "y": (3.0, None)}])
+    outcomes = [{"_id": first["_id"], "y": 2.0, "c": (0.5, 0.1)}, {"_id": second["_id"], "y": (3.0, None)}]
+    optimizer.ingest(outcomes)
 
-    (first_id, first_parameters, first_outcomes), (second_id, _, second_outcomes) = optimizer.get_points(
-        [first["_id"], second["_id"]]
+    (first_id, first_parameters, first_outcomes), (second_id, _, second_outcomes) = optimizer.report_points(
+        [first, second], outcomes
     )
 
     assert (first_id, second_id) == (first["_id"], second["_id"])
@@ -541,20 +542,21 @@ def test_ax_optimizer_gets_points_as_ax_stored_them():
     assert all(np.isnan(second_outcomes[field]) for field in ("y_sem", "c", "c_sem"))
 
 
-def test_ax_optimizer_get_points_raises_for_a_baseline_that_was_not_ingested():
+def test_ax_optimizer_report_points_raises_for_a_baseline_that_was_not_ingested():
     optimizer = _recorded_optimizer()
     optimizer.ingest([{"x": 2.0, "n": 1, "mode": "fast", "y": 5.0, "c": 0.0}])
 
     with pytest.raises(KeyError):
-        optimizer.get_points(["baseline"])
+        optimizer.report_points([{"_id": "baseline", "x": 1.0, "n": 2, "mode": "fine"}], [{"_id": "baseline", "y": 4.0}])
 
 
-def test_ax_optimizer_gets_the_ingested_baseline():
+def test_ax_optimizer_reports_the_ingested_baseline():
     optimizer = _recorded_optimizer()
-    optimizer.ingest([{"_id": "baseline", "x": 1.0, "n": 2, "mode": "fine", "y": 4.0, "c": 0.0}])
+    baseline = {"_id": "baseline", "x": 1.0, "n": 2, "mode": "fine"}
+    optimizer.ingest([{**baseline, "y": 4.0, "c": 0.0}])
     optimizer.ingest([{"x": 2.0, "n": 1, "mode": "fast", "y": 5.0, "c": 0.0}])
 
-    ((point_id, parameters, outcomes),) = optimizer.get_points(["baseline"])
+    ((point_id, parameters, outcomes),) = optimizer.report_points([baseline], [{"_id": "baseline", "y": 4.0, "c": 0.0}])
 
     assert (point_id, parameters, outcomes["y"]) == ("baseline", {"x": 1.0, "n": 2, "mode": "fine"}, 4.0)
 
