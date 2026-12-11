@@ -342,6 +342,8 @@ def optimize_in_run(
                     uid = yield from _reject_child_run_messages(
                         acquisition_plan(suggestions, actuators, optimization_problem.sensors, **plan_kwargs)
                     )
+                    # Keep acquired events outside the evaluation's replay window.
+                    yield Msg("checkpoint")
                     outcomes = yield from call_in_thread(optimization_problem.evaluation_function, uid, suggestions)
                     _validate_outcomes(outcomes, suggestions)
                 except Exception:
@@ -364,6 +366,7 @@ def optimize_in_run(
                         return
 
                 _maybe_checkpoint(optimizer, checkpoint_interval, iteration)
+                yield Msg("checkpoint")
         except BaseException as error:
             recorder.stop_for(error, iteration, suggestions)
             raise

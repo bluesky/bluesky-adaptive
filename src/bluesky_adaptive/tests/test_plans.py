@@ -602,6 +602,48 @@ def test_optimize_in_run_defaults_to_ordered_suggestion_ids(RE):
     assert len(_events_by_stream(documents)["primary"]) == 2
 
 
+@pytest.mark.parametrize("pause_during", ["evaluation", "second_suggest"])
+def test_optimize_in_run_resume_does_not_replay_acquisition(RE, pause_during):
+    release = Event()
+    optimizer = MagicMock(spec=Optimizer)
+
+    def pause():
+        RE.request_pause(defer=False)
+        assert release.wait(5), "paused callback was not released"
+
+    def suggest(n_points):
+        iteration = optimizer.suggest.call_count
+        if pause_during == "second_suggest" and iteration == 2:
+            pause()
+        return [{"x1": 10.0 * iteration + i, "_id": f"{iteration}-{i}"} for i in range(n_points)]
+
+    optimizer.suggest.side_effect = suggest
+
+    def evaluate(uid, suggestions):
+        if pause_during == "evaluation" and optimizer.ingest.call_count == 0:
+            pause()
+        return [{"objective": 2 * s["x1"], "_id": s["_id"]} for s in suggestions]
+
+    problem = OptimizationProblem(optimizer, [MovableSignal("x1")], [], evaluate)
+    callback, documents = _collect_documents()
+    RE.subscribe(callback)
+    try:
+        with pytest.raises(RunEngineInterrupted):
+            RE(optimize_in_run(problem, iterations=2, n_points=3))
+        assert len(_events_by_stream(documents)["primary"]) == 3
+        release.set()
+        RE.resume()
+    finally:
+        release.set()
+        RE.unsubscribe(callback)
+
+    events = _events_by_stream(documents)["primary"]
+    assert [event["data"]["x1"] for event in events] == [10.0, 11.0, 12.0, 20.0, 21.0, 22.0]
+    assert [event["seq_num"] for event in events] == list(range(1, 7))
+    assert optimizer.suggest.call_count == optimizer.ingest.call_count == 2
+    assert [doc["exit_status"] for name, doc in documents if name == "stop"] == ["success"]
+
+
 def test_optimize_in_run_sends_an_optimization_run_linked_to_its_run(RE):
     optimizer = MagicMock(spec=Optimizer)
     optimizer.suggest.return_value = [{"x1": 10.0, "_id": "far"}, {"x1": 1.0, "_id": "near"}]
