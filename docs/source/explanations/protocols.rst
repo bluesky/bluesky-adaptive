@@ -46,4 +46,4 @@ This protocol design allows you to pick and choose only the components you care 
 
 Bluesky Adaptive provides built-in optimizers for common beamline optimization use cases, such as Bayesian optimization with `Ax <https://ax.dev>`_.
 
-Similarly, Bluesky Adaptive provides :func:`bluesky_adaptive.plans.default_acquire` for run-owning acquisitions and :func:`bluesky_adaptive.plan_stubs.list_scan_in_run` for acquisition inside one optimization run.
+Similarly, Bluesky Adaptive provides :func:`bluesky_adaptive.plans.default_acquire` for run-owning acquisitions and :func:`bluesky_adaptive.plan_stubs.list_scan_in_run` for acquisition inside the one run of :func:`bluesky_adaptive.plans.optimize_in_run`.

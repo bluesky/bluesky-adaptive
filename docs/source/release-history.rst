@@ -24,16 +24,22 @@ Breaking Changes
   ``RE(agent.optimize())`` returns only acquisition run UIDs. To store optimization runs in Tiled, also subscribe
   the ``TiledWriter`` to the agent; find them by ``start["bluesky-adaptive"]["optimization_uid"]``
   (`#82 <https://github.com/bluesky/bluesky-adaptive/issues/82>`_).
+* ``optimize_in_run`` sends an optimization run to the callbacks passed in the new ``callbacks`` argument instead of
+  writing an ``optimization`` stream into its RunEngine run, whose start document no longer has
+  ``optimization_stream``. The optimization run's start document records the RunEngine run's UID as
+  ``start["bluesky-adaptive"]["acquisition_run_uid"]``. The RunEngine run holds only the acquired data, and its start
+  document records only ``plan_name`` and ``run_key``, so that a search for the ``optimization_uid`` finds only the
+  optimization run.
 * Optimization-run events name their bookkeeping fields ``adaptive_suggestion_id`` (a string),
   ``adaptive_iteration``, and ``adaptive_acquisition_uid`` instead of ``suggestion_ids``, ``iteration``, and
   ``acquisition_uid``. Acquisition UIDs that are not strings, including tuples and arrays, are stored as their
   ``repr``. The descriptor's ``object_keys`` name the parameter (``"parameters"``) and outcome (``"outcomes"``)
   fields instead of ``DataKey`` ``source`` values. Parameter and outcome names must not start with ``adaptive_``,
-  and a parameter and an outcome must not share a name. The ``optimization`` stream of ``optimize_in_run`` is
-  unchanged.
-* Removed ``OptimizationCallbackRouter``, ``optimize_step`` (use ``optimize`` with ``iterations=1``), the
-  ``readable_cache`` argument of ``optimize`` and ``sample_suggestions``, and the ``plans.OPTIMIZE_RUN_KEY`` and
-  ``plans.SAMPLE_SUGGESTIONS_RUN_KEY`` constants.
+  and a parameter and an outcome must not share a name.
+* Removed ``OptimizationCallbackRouter``, ``optimize_step`` (use ``optimize`` with ``iterations=1``),
+  ``plan_stubs.read_step``, ``utils.InferredReadable``, ``utils.Source``, the ``readable_cache`` argument of
+  ``optimize``, ``optimize_in_run``, and ``sample_suggestions``, and the ``plans.OPTIMIZE_RUN_KEY``,
+  ``plans.SAMPLE_SUGGESTIONS_RUN_KEY``, and ``plans.OPTIMIZE_IN_RUN_TRACKING_STREAM`` constants.
 * ``optimize``, ``optimize_in_run``, ``sample_suggestions``, and ``acquire_baseline`` take the acquisition plan's
   extra keyword arguments as a mapping in ``acquisition_plan_kwargs`` instead of as ``**kwargs``. ``Agent``'s
   ``acquire_baseline``, ``optimize``, and ``sample_suggestions`` and ``Scipy.optimize`` accept it too. Arguments that
@@ -97,8 +103,9 @@ Features
   caller's event loop. ``run()`` and ``submit_suggestions()`` still return a ``concurrent.futures.Future`` and run it
   on a shared background event loop; cancelling that future cancels the loop. Interpreter exit now waits for an
   in-flight evaluation to return (`#98 <https://github.com/bluesky/bluesky-adaptive/issues/98>`_).
-* ``optimize``, ``sample_suggestions``, and ``acquire_baseline`` accept ``metadata`` for the optimization run's start
-  document, such as ``tiled_access_tags``. ``Agent`` and ``Scipy`` accept it and expose it as ``agent.metadata``.
+* ``optimize``, ``optimize_in_run``, ``sample_suggestions``, and ``acquire_baseline`` accept ``metadata`` for the
+  optimization run's start document, such as ``tiled_access_tags``. ``Agent`` and ``Scipy`` accept it and expose it
+  as ``agent.metadata``.
 * ``QueueserverOptimizationRunner`` accepts ``callbacks`` and ``metadata``. Each ``run()`` or
   ``submit_suggestions()`` loop, and its ``_async`` version, sends one optimization run to the callbacks. Its start
   document records the problem like ``optimize`` runs, plus ``metadata``. Each evaluated point is one event whose
@@ -130,6 +137,10 @@ Bug Fixes
 * ``LatentKernel`` indexes its diagonal matrix with a tuple of index tensors instead of a list. PyTorch deprecates
   indexing with a list and warns that it will read it as a single tensor index, which raises or returns a different
   result.
+* ``max_iter`` in ``ScipyCFG`` and ``Scipy.Agent`` sets SciPy's ``maxiter`` option. Every method except trust-constr
+  received an unknown ``max_iter`` option instead, which SciPy ignored with an ``OptimizeWarning``.
+  ``ScipyCFG.max_iter`` defaults to ``None``, SciPy's own limit, instead of a ``100`` that was never applied
+  (`#113 <https://github.com/bluesky/bluesky-adaptive/issues/113>`_).
 
 v1.0.1 (2026-11-07)
 -------------------

@@ -1,11 +1,14 @@
 import time
 
+import numpy as np
 import pytest
-from scipy.optimize import OptimizeResult
+from scipy.optimize import OptimizeResult, rosen
 
 from bluesky_adaptive.protocols import ID_KEY, Optimizer, SupportsStoppingCriteria
 from bluesky_adaptive.scipy import SCP, SHGO, DualAnnealing, InteractiveOptimizer, Minimize
+from bluesky_adaptive.scipy.configs import Objective, RangeDOF, ScipyCFG
 from bluesky_adaptive.scipy.normalizers import InnerOptimizer, ScipyResult
+from bluesky_adaptive.tests.conftest import MovableSignal
 
 from .conftest import make_cfg
 
@@ -46,7 +49,59 @@ def test_rescaling_suggest_output(optimizer_prep: InteractiveOptimizer):
     assert (fd[1]["test_movable1"], fd[1]["test_movable2"]) == pytest.approx((5.0, 6.5), abs=1e-6)
 
 
-def test_rescaling_ingest_parameters(optimizer_prep: InteractiveOptimizer):
+def test_scipy_optimizer_threads_multiple(mock_evaluation_function, mock_acquisition_plan):
+    """Test ScipyOptimizer with multiple threads."""
+    movable = MovableSignal(name="test_movable")
+    dof = RangeDOF(actuator=movable, bounds=(0, 10), parameter_type="float")
+    objective = Objective(name="test_objective", minimize=False)
+
+    config = ScipyCFG(
+        dofs=[dof],
+        objective=objective,
+        threads=2,
+    )
+
+    inner = Minimize(config)
+    opt = InteractiveOptimizer(inner, timeout=1)
+    # Configuration accepted
+    opt.close()
+
+
+def _rosenbrock_optimizer(optimizer: SCP, max_iter: int) -> InteractiveOptimizer:
+    dofs = [RangeDOF(actuator=MovableSignal(name=name), bounds=(-5, 5), parameter_type="float") for name in ("x1", "x2")]
+    objective = Objective(name="rosenbrock", minimize=True)
+    config = ScipyCFG(dofs=dofs, objective=objective, optimizer=optimizer, initial=[-1.2, 1.0], max_iter=max_iter)
+    return InteractiveOptimizer(Minimize(config), timeout=5)
+
+
+def _measure_until_scipy_stops(opt: InteractiveOptimizer) -> None:
+    """Ingest the Rosenbrock value of every point scipy requests until it stops."""
+    try:
+        with pytest.raises(RuntimeError, match="reached convergence"):
+            for _ in range(2_000):
+                for point in opt.suggest(1):
+                    x = np.array([point["x1"], point["x2"]])
+                    opt.ingest([{ID_KEY: point[ID_KEY], "rosenbrock": rosen(x)}])
+    finally:
+        opt.close()
+
+
+@pytest.mark.parametrize("optimizer", [SCP.NELDER_MEAD, SCP.LBFGS, SCP.TRUST_CONSTR])
+def test_max_iter_stops_scipy_after_that_many_iterations(optimizer):
+    """Each method needs over 30 iterations to minimize Rosenbrock from (-1.2, 1), so max_iter stops it first."""
+    opt = _rosenbrock_optimizer(optimizer, max_iter=3)
+    _measure_until_scipy_stops(opt)
+    assert opt.final.nit == 3
+
+
+# ============================================================================
+# PHASE 3: Rescaling & Parameter Handling Tests
+# ============================================================================
+
+
+def test_rescaling_ingest_parameters(optimizer_prep):
+    """Test ingest() processes scaled parameters correctly."""
+    # Suggest first
     optimizer_prep.suggest(1)
     optimizer_prep.ingest([{"test_movable1": 2.5, "test_movable2": 5.0, "test_objective": 0.8, ID_KEY: 0}])
 

@@ -357,14 +357,20 @@ class QueueserverOptimizationRunner:
     async def _run(self, start: Callable[[], Awaitable[str]], started: Future[None] | None = None) -> OptimizationResult:
         """Claim the runner, submit the first plan with ``start``, and run the loop, releasing the runner at the end."""
         self._claim()
-        self._recorder = None  # after _claim(): a rejected second call must not touch the running loop's recorder
+        # A rejected second call must not reset the active loop's state.
+        self._state = None
+        self._recorder = None
+        first_plan_submitted = False
         try:
             item_uid = await start()
+            first_plan_submitted = True
             if started is not None:
                 started.set_result(None)
             return await self._run_loop(item_uid)
         except BaseException as error:
-            # Set only after start() created this loop's state, so the state belongs to this loop too.
+            # The running loop already handles failures after the first submission.
+            if not first_plan_submitted and isinstance(error, Exception) and self._state is not None:
+                await asyncio.to_thread(self._try_register_failures, self._state.current_suggestions)
             if self._recorder is not None and self._state is not None:
                 self._recorder.stop_for(error, self._state.record_iteration, self._state.iteration_suggestions)
             raise
