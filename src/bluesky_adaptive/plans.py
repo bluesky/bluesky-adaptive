@@ -170,7 +170,6 @@ def _suggest(optimizer: Optimizer, n_points: int) -> MsgGenerator[Sequence[Mappi
     """Get suggestions in a worker thread, marking them failed on a ``TrialFaultAware`` optimizer if interrupted."""
     suggestions, interruption = yield from finish_in_thread(optimizer.suggest, n_points)
     if interruption is not None:
-        # The plan ends without acquiring them, so they would otherwise stay pending.
         if isinstance(optimizer, TrialFaultAware):
             optimizer.register_failures(suggestions)
         raise interruption
@@ -187,11 +186,10 @@ def _ingest_and_record(
     ingested: Sequence[Mapping] | None = None,
 ) -> MsgGenerator[None]:
     """
-    Ingest a step's outcomes in a worker thread, then record the step.
+    Ingest outcomes in a worker thread, then record the step, raising any interruption afterwards.
 
-    The step is recorded after it is ingested, so that a failing callback cannot cost the optimizer an evaluated
-    step. An exception the RunEngine throws in meanwhile, such as the ``RequestStop`` of ``RE.stop()``, is raised
-    once an ingested step is recorded. ``ingested`` replaces ``outcomes`` as what the optimizer ingests.
+    Recorded after ingesting, so a failing callback cannot cost the optimizer the step. ``ingested`` replaces
+    ``outcomes`` as what the optimizer ingests.
     """
     _, interruption = yield from finish_in_thread(optimizer.ingest, outcomes if ingested is None else ingested)
     if isinstance(optimizer, ReportsPoints):
@@ -363,7 +361,7 @@ def optimize_in_run(
     )
 
     def _optimize(acquisition_run_uid: str) -> MsgGenerator[tuple[RunRecorder, str]]:
-        """Run the loop, returning the recorder and the reason to stop its run with once the RunEngine run closes."""
+        """Run the loop, returning the recorder and the reason to stop it with."""
         recorder = RunRecorder(
             callbacks=callbacks,
             metadata={
@@ -417,8 +415,7 @@ def optimize_in_run(
         recorder, reason = yield from bpp.contingency_wrapper(
             _optimize(acquisition_run_uid), except_plan=_close_run_for, else_plan=bps.close_run
         )
-        # Stopped after the RunEngine run closes, so that a callback failing on the stop document does not fail a
-        # run that acquired every point. The callback's exception is raised after both runs close.
+        # Stopped after the RunEngine run closes, so a failing stop callback cannot fail that run.
         recorder.stop("success", reason)
 
     return (yield from _optimize_in_run())
