@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>bluesky_adaptive.ax.agent &#8212; Bluesky Adaptive 1.0.2.dev36 documentation</title>
+    <title>bluesky_adaptive.ax.agent &#8212; Bluesky Adaptive 1.0.2.dev37 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=ee72e6fb"></script>
+    <script src="../../../_static/documentation_options.js?v=4a0a62e2"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -420,7 +420,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev36" />
+  <meta name="docsearch:version" content="1.0.2.dev37" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -858,7 +858,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._agent</span><span class="w"> </span><span class="kn">import</span> <span class="n">_BaseAgent</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..plan_stubs</span><span class="w"> </span><span class="kn">import</span> <span class="n">navigate_to_best</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..plans</span><span class="w"> </span><span class="kn">import</span> <span class="n">acquire_baseline</span><span class="p">,</span> <span class="n">optimize</span><span class="p">,</span> <span class="n">sample_suggestions</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..plans</span><span class="w"> </span><span class="kn">import</span> <span class="n">acquire_baseline</span><span class="p">,</span> <span class="n">optimize</span><span class="p">,</span> <span class="n">optimize_in_run</span><span class="p">,</span> <span class="n">sample_suggestions</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..protocols</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">AcquisitionPlan</span><span class="p">,</span>
     <span class="n">Actuator</span><span class="p">,</span>
@@ -1320,6 +1320,35 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        For complete examples, see :doc:`/tutorials/simple-experiment`.</span>
 <span class="sd">        """</span>
         <span class="k">yield from</span> <span class="n">optimize</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">to_optimization_problem</span><span class="p">(),</span>
+            <span class="n">iterations</span><span class="o">=</span><span class="n">iterations</span><span class="p">,</span>
+            <span class="n">n_points</span><span class="o">=</span><span class="n">n_points</span><span class="p">,</span>
+            <span class="n">callbacks</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_callbacks</span><span class="p">,</span>
+            <span class="n">metadata</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_metadata</span><span class="p">,</span>
+            <span class="n">acquisition_plan_kwargs</span><span class="o">=</span><span class="n">acquisition_plan_kwargs</span><span class="p">,</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Agent.optimize_in_run">
+<a class="viewcode-back" href="../../../reference/ax/agent.html#bluesky_adaptive.ax.Agent.optimize_in_run">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">optimize_in_run</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">iterations</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="n">n_points</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">acquisition_plan_kwargs</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MsgGenerator</span><span class="p">[</span><span class="kc">None</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Run :func:`bluesky_adaptive.plans.optimize_in_run` with the agent's callbacks and metadata (experimental).</span>
+
+<span class="sd">        The acquisition plan must not open runs; without one, ``list_scan_in_run`` acquires the points.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        iterations : int, optional</span>
+<span class="sd">            The number of iterations. Default is 1.</span>
+<span class="sd">        n_points : int, optional</span>
+<span class="sd">            The number of points per iteration. Default is 1.</span>
+<span class="sd">        acquisition_plan_kwargs : Mapping[str, Any] | None, optional</span>
+<span class="sd">            Keyword arguments for every acquisition of this call.</span>
+<span class="sd">        """</span>
+        <span class="k">yield from</span> <span class="n">optimize_in_run</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">to_optimization_problem</span><span class="p">(),</span>
             <span class="n">iterations</span><span class="o">=</span><span class="n">iterations</span><span class="p">,</span>
             <span class="n">n_points</span><span class="o">=</span><span class="n">n_points</span><span class="p">,</span>

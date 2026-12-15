@@ -69,6 +69,8 @@ Breaking Changes
 
 Features
 ........
+* ``Agent.optimize_in_run`` runs ``optimize_in_run`` with the agent's callbacks and metadata
+  (`#163 <https://github.com/bluesky/bluesky-adaptive/issues/163>`_).
 * The start document of an optimization run records the ``metadata`` of an optimizer that implements the new
   ``bluesky_adaptive.protocols.HasMetadata`` under ``start["bluesky-adaptive"]["optimizer_metadata"]``.
   ``AxOptimizer`` reports its ``objective`` and ``outcome_constraints`` (including multi-objective thresholds) as Ax

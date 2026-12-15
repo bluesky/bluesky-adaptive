@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Ax Agent &#8212; Bluesky Adaptive 1.0.2.dev36 documentation</title>
+    <title>Ax Agent &#8212; Bluesky Adaptive 1.0.2.dev37 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=ee72e6fb"></script>
+    <script src="../../_static/documentation_options.js?v=4a0a62e2"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -65,7 +65,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev36" />
+  <meta name="docsearch:version" content="1.0.2.dev37" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -747,6 +747,25 @@ enable batch optimization but may reduce optimization efficiency per iteration.<
 <p>This is the primary method for running optimization. It handles the full loop
 of suggesting points, acquiring data, evaluating outcomes, and updating the model.</p>
 <p>For complete examples, see <a class="reference internal" href="../../tutorials/simple-experiment.html"><span class="doc">Your first Bayesian optimization with Bluesky Adaptive</span></a>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bluesky_adaptive.ax.Agent.optimize_in_run">
+<span class="sig-name descname"><span class="pre">optimize_in_run</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">iterations</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_points</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">acquisition_plan_kwargs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/bluesky_adaptive/ax/agent.html#Agent.optimize_in_run"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bluesky_adaptive.ax.Agent.optimize_in_run" title="Link to this definition">#</a></dt>
+<dd><p>Run <a class="reference internal" href="../plans.html#bluesky_adaptive.plans.optimize_in_run" title="bluesky_adaptive.plans.optimize_in_run"><code class="xref py py-func docutils literal notranslate"><span class="pre">bluesky_adaptive.plans.optimize_in_run()</span></code></a> with the agent’s callbacks and metadata (experimental).</p>
+<p>The acquisition plan must not open runs; without one, <code class="docutils literal notranslate"><span class="pre">list_scan_in_run</span></code> acquires the points.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>iterations</strong><span class="classifier">int, optional</span></dt><dd><p>The number of iterations. Default is 1.</p>
+</dd>
+<dt><strong>n_points</strong><span class="classifier">int, optional</span></dt><dd><p>The number of points per iteration. Default is 1.</p>
+</dd>
+<dt><strong>acquisition_plan_kwargs</strong><span class="classifier">Mapping[str, Any] | None, optional</span></dt><dd><p>Keyword arguments for every acquisition of this call.</p>
+</dd>
+</dl>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py property">
@@ -1513,6 +1532,7 @@ evaluate next. Each mapping includes an “_id” key for identification.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.ax.Agent.to_optimization_problem"><code class="docutils literal notranslate"><span class="pre">Agent.to_optimization_problem()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.ax.Agent.acquire_baseline"><code class="docutils literal notranslate"><span class="pre">Agent.acquire_baseline()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.ax.Agent.optimize"><code class="docutils literal notranslate"><span class="pre">Agent.optimize()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.ax.Agent.optimize_in_run"><code class="docutils literal notranslate"><span class="pre">Agent.optimize_in_run()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.ax.Agent.ax_client"><code class="docutils literal notranslate"><span class="pre">Agent.ax_client</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.ax.Agent.callbacks"><code class="docutils literal notranslate"><span class="pre">Agent.callbacks</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.ax.Agent.checkpoint"><code class="docutils literal notranslate"><span class="pre">Agent.checkpoint()</span></code></a></li>
