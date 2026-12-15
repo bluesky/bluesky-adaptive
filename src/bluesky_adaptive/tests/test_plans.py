@@ -306,9 +306,9 @@ def test_optimization_plans_record_what_a_points_reporting_optimizer_reports(RE,
 
     optimizer = MagicMock(spec=PointsOptimizer)
     optimizer.suggest.side_effect = [[{"x1": 0.0, "_id": 0}], [{"x1": 1.0, "_id": 1}]]
-    optimizer.describe_points.return_value = {
-        name: {"source": "test", "dtype": "number", "shape": []} for name in ("x1", "objective")
-    }
+    optimizer.describe_points.return_value = tuple(
+        {name: {"source": "test", "dtype": "number", "shape": []}} for name in ("x1", "objective")
+    )
     optimizer.report_points.side_effect = lambda suggestions, outcomes: [
         (s["_id"], {"x1": 10.0 * s["_id"]}, {"objective": 100.0 * s["_id"]}) for s in suggestions
     ]

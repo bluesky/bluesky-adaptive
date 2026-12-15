@@ -1,7 +1,10 @@
 import logging
 import warnings
 
+import bluesky.plan_stubs as bps
+import numpy as np
 import pytest
+from ax import ChoiceParameterConfig, RangeParameterConfig
 from bluesky.run_engine import RunEngine
 from bluesky_tiled_plugins import TiledWriter
 from tiled.client import from_uri
@@ -10,7 +13,9 @@ from tiled.queries import Key
 from tiled.server import SimpleTiledServer
 
 from bluesky_adaptive.ax import Agent, Objective, RangeDOF
-from bluesky_adaptive.plans import optimize_in_run
+from bluesky_adaptive.ax.optimizer import AxOptimizer
+from bluesky_adaptive.plans import optimize, optimize_in_run, sample_suggestions
+from bluesky_adaptive.protocols import OptimizationProblem
 
 from ..conftest import MovableSignal
 
@@ -185,5 +190,65 @@ def test_optimize_in_run_tiled_round_trip() -> None:
         assert len({outcome["_id"] for outcome in evaluation.outcomes}) == 8
         assert all(outcome["himmelblau_2d"] >= 0 for outcome in evaluation.outcomes)
         assert len(agent.ax_client.summarize()) == 8
+    finally:
+        tiled_server.close()
+
+
+def test_hierarchical_ax_experiment_tiled_round_trip() -> None:
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    warnings.filterwarnings("ignore", category=FutureWarning)
+
+    def acquire(suggestions, actuators, sensors, *, md=None):
+        yield from bps.null()
+        return "acquisition-uid"
+
+    def evaluate(uid, suggestions):
+        return [{"_id": s["_id"], "y": float(s.get("a", s.get("b", 0.0)))} for s in suggestions]
+
+    optimizer = AxOptimizer(
+        parameters=[
+            ChoiceParameterConfig(
+                name="model",
+                values=["lin", "quad"],
+                parameter_type="str",
+                dependent_parameters={"lin": ["a"], "quad": ["b"]},
+            ),
+            RangeParameterConfig(name="a", bounds=(0, 5), parameter_type="int"),
+            RangeParameterConfig(name="b", bounds=(0.0, 1.0), parameter_type="float"),
+        ],
+        objective="y",
+        client_kwargs={"random_seed": 0},
+    )
+    problem = OptimizationProblem(
+        optimizer=optimizer,
+        actuators=[MovableSignal("model"), MovableSignal("a"), MovableSignal("b")],
+        sensors=[],
+        evaluation_function=evaluate,
+        acquisition_plan=acquire,
+    )
+
+    tiled_server = SimpleTiledServer()
+    try:
+        tiled_client = from_uri(tiled_server.uri)
+        documents = []
+        callbacks = [TiledWriter(tiled_client), lambda name, doc: documents.append((name, doc))]
+        RE = RunEngine({})
+
+        RE(sample_suggestions(problem, [{"model": "lin", "a": 3}, {"model": "quad", "b": 0.5}], callbacks=callbacks))
+        RE(optimize(problem, iterations=2, n_points=2, callbacks=callbacks))
+
+        run_uids = [doc["uid"] for name, doc in documents if name == "start"]
+        assert [doc["exit_status"] for name, doc in documents if name == "stop"] == ["success", "success"]
+        sampled = tiled_client[run_uids[0]]["primary"]
+        assert list(sampled["model"].read()) == ["lin", "quad"]
+        assert sampled["a"].read()[0] == 3.0 and np.isnan(sampled["a"].read()[1])
+        assert np.isnan(sampled["b"].read()[0]) and sampled["b"].read()[1] == 0.5
+
+        optimized = tiled_client[run_uids[1]]["primary"]
+        models = list(optimized["model"].read())
+        assert len(models) == len(optimizer.ax_client._experiment.trials) - 2
+        assert set(models) == {"lin", "quad"}
+        assert list(np.isnan(optimized["a"].read())) == [model == "quad" for model in models]
+        assert list(np.isnan(optimized["b"].read())) == [model == "lin" for model in models]
     finally:
         tiled_server.close()

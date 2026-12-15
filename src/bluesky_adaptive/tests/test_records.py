@@ -46,7 +46,13 @@ def test_run_recorder_records_one_event_per_suggestion():
     assert (stop["exit_status"], stop["num_events"]) == ("success", {"primary": 2})
 
 
-_DATA_KEYS = {name: {"source": "test", "dtype": "number", "shape": [], "limits": {}} for name in ("x", "y", "y_sem")}
+def _number_key() -> dict:
+    return {"source": "test", "dtype": "number", "shape": [], "limits": {}}
+
+
+_PARAMETER_KEYS = {"x": _number_key()}
+_OUTCOME_KEYS = {name: _number_key() for name in ("y", "y_sem")}
+_DATA_KEYS = (_PARAMETER_KEYS, _OUTCOME_KEYS)
 
 
 def test_run_recorder_records_points_with_the_set_data_keys():
@@ -59,7 +65,7 @@ def test_run_recorder_records_points_with_the_set_data_keys():
     )
 
     descriptor = _first(documents, "descriptor")
-    assert {key: descriptor["data_keys"][key] for key in _DATA_KEYS} == _DATA_KEYS
+    assert {key: descriptor["data_keys"][key] for key in ("x", "y", "y_sem")} == {**_PARAMETER_KEYS, **_OUTCOME_KEYS}
     assert descriptor["object_keys"] == {"parameters": ["x"], "outcomes": ["y", "y_sem"]}
     assert [doc["data"] for name, doc in documents if name == "event"] == [
         {
@@ -95,6 +101,58 @@ def test_run_recorder_warns_once_about_stored_fields_not_in_its_data_keys(caplog
     assert all("w" not in doc["data"] for name, doc in documents if name == "event")
 
 
+@pytest.mark.parametrize("earlier_steps", [0, 1], ids=["first-step", "later-step"])
+def test_run_recorder_rejects_a_step_with_a_point_missing_a_described_field_before_sending_it(earlier_steps):
+    callback, documents = _collector()
+    recorder = RunRecorder(callbacks=[callback], metadata={})
+    recorder.data_keys = _DATA_KEYS
+    for point_id in range(earlier_steps):
+        recorder.record_points(0, "acquisition-uid", [(point_id, {"x": 0.1}, {"y": 1.0, "y_sem": 0.1})])
+    sent = list(documents)
+
+    with pytest.raises(ValueError, match=r"Point 'missing' .*\['x', 'y_sem'\]"):
+        recorder.record_points(
+            1, "acquisition-uid", [("complete", {"x": 0.2}, {"y": 4.0, "y_sem": 0.2}), ("missing", {}, {"y": 9.0})]
+        )
+    recorder.stop("fail")
+
+    assert documents[:-1] == sent
+    assert sum(name == "event" for name, _ in documents) == earlier_steps
+    assert sum(_first(documents, "stop")["num_events"].values()) == earlier_steps
+
+
+def test_run_recorder_records_parameter_fields_from_parameters_only(caplog):
+    callback, documents = _collector()
+    recorder = RunRecorder(callbacks=[callback], metadata={})
+    recorder.data_keys = ({"x": _number_key()}, {"y": _number_key()})
+
+    with caplog.at_level(logging.WARNING, logger="bluesky_adaptive._records"):
+        recorder.record_points(0, "acquisition-uid", [(1, {"x": 0.5}, {"x": 99.0, "y": 1.0})])
+
+    assert _first(documents, "event")["data"]["x"] == 0.5
+    assert any("outcome 'x'" in record.getMessage() for record in caplog.records)
+
+
+def test_run_recorder_rejects_a_field_described_as_parameter_and_outcome():
+    recorder = RunRecorder(callbacks=[], metadata={})
+
+    with pytest.raises(ValueError, match="'x'"):
+        recorder.data_keys = ({"x": _number_key()}, {"x": _number_key(), "y": _number_key()})
+
+    assert recorder.data_keys is None
+
+
+def test_run_recorder_records_reported_numpy_values_as_python_values():
+    callback, documents = _collector()
+    recorder = RunRecorder(callbacks=[callback], metadata={})
+    recorder.data_keys = _DATA_KEYS
+
+    recorder.record_points(0, "acquisition-uid", [(1, {"x": np.float32(0.5)}, {"y": np.array([1.5]), "y_sem": np.int64(0)})])
+
+    data = _first(documents, "event")["data"]
+    assert [(data[key], type(data[key])) for key in ("x", "y", "y_sem")] == [(0.5, float), (1.5, float), (0, int)]
+
+
 def test_run_recorder_empty_points_send_nothing():
     callback, documents = _collector()
     recorder = RunRecorder(callbacks=[callback], metadata={})
@@ -109,7 +167,7 @@ def test_run_recorder_rejects_data_keys_with_the_reserved_prefix():
     recorder = RunRecorder(callbacks=[], metadata={})
 
     with pytest.raises(ValueError, match="adaptive_"):
-        recorder.data_keys = {"adaptive_y": _DATA_KEYS["y"]}
+        recorder.data_keys = ({"x": _number_key()}, {"adaptive_y": _number_key()})
 
     assert recorder.data_keys is None
 

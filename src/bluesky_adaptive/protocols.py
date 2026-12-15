@@ -134,16 +134,16 @@ class Checkpointable(Protocol):
 
 @runtime_checkable
 class ReportsPoints(Protocol):
-    """An optimizer that reports evaluated points as structured parameters and outcomes."""
+    """An optimizer that describes and reports evaluated points; every reported point has every described field."""
 
-    def describe_points(self) -> dict[str, DataKey]:
+    def describe_points(self) -> tuple[dict[str, DataKey], dict[str, DataKey]]:
         """
-        Describe every parameter and outcome field that :meth:`report_points` reports.
+        Describe the fields of the points that :meth:`report_points` reports.
 
         Returns
         -------
-        dict[str, DataKey]
-            The data key of each field, keyed by field name.
+        tuple[dict[str, DataKey], dict[str, DataKey]]
+            The parameter and outcome data keys, keyed by field name, with no name in both.
         """
         ...
 
@@ -151,22 +151,19 @@ class ReportsPoints(Protocol):
         self, suggestions: Sequence[Mapping], outcomes: Sequence[Mapping]
     ) -> Sequence[tuple[Any, Mapping, Mapping]]:
         """
-        Report the parameters and outcomes of evaluated points, whether or not they have been ingested.
+        Report the parameters and outcomes of evaluated points.
 
         Parameters
         ----------
         suggestions : Sequence[Mapping]
             The evaluated suggestions, each with an ``"_id"``.
         outcomes : Sequence[Mapping]
-            Their outcomes, matched to the suggestions by ``"_id"``.
+            Their outcomes, matched by ``"_id"``.
 
         Returns
         -------
         Sequence[tuple[Any, Mapping, Mapping]]
-            For each suggestion, in order, a tuple of:
-              - the ``"_id"``
-              - its parameters
-              - its outcomes
+            For each suggestion, in order: its ``"_id"``, its parameters, and its outcomes.
         """
         ...
 
