@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Protocols &#8212; Bluesky Adaptive 1.0.2.dev35 documentation</title>
+    <title>Protocols &#8212; Bluesky Adaptive 1.0.2.dev36 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=d98a6c91"></script>
+    <script src="../_static/documentation_options.js?v=ee72e6fb"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -65,7 +65,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev35" />
+  <meta name="docsearch:version" content="1.0.2.dev36" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -540,7 +540,7 @@ we do not want to require <cite>HasHints</cite> on the movable.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="bluesky_adaptive.protocols.Actuator">
 <span class="sig-prename descclassname"><span class="pre">bluesky_adaptive.protocols.</span></span><span class="sig-name descname"><span class="pre">Actuator</span></span><a class="headerlink" href="#bluesky_adaptive.protocols.Actuator" title="Link to this definition">#</a></dt>
-<dd><p>alias of <a class="reference internal" href="#bluesky_adaptive.protocols.MovableHasName" title="bluesky_adaptive.protocols.MovableHasName"><code class="xref py py-class docutils literal notranslate"><span class="pre">MovableHasName</span></code></a> | <a class="reference external" href="https://blueskyproject.io/bluesky/main/hardware.html#bluesky.protocols.Flyable" title="(in bluesky v1.16.1.dev23+g8365110e2)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Flyable</span></code></a></p>
+<dd><p>alias of <a class="reference internal" href="#bluesky_adaptive.protocols.MovableHasName" title="bluesky_adaptive.protocols.MovableHasName"><code class="xref py py-class docutils literal notranslate"><span class="pre">MovableHasName</span></code></a> | <a class="reference external" href="https://blueskyproject.io/bluesky/main/hardware.html#bluesky.protocols.Flyable" title="(in bluesky v1.16.1.dev41+gc72afe9d1)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Flyable</span></code></a></p>
 </dd></dl>
 
 </section>
@@ -549,7 +549,7 @@ we do not want to require <cite>HasHints</cite> on the movable.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="bluesky_adaptive.protocols.Sensor">
 <span class="sig-prename descclassname"><span class="pre">bluesky_adaptive.protocols.</span></span><span class="sig-name descname"><span class="pre">Sensor</span></span><a class="headerlink" href="#bluesky_adaptive.protocols.Sensor" title="Link to this definition">#</a></dt>
-<dd><p>alias of <a class="reference external" href="https://blueskyproject.io/bluesky/main/hardware.html#bluesky.protocols.Readable" title="(in bluesky v1.16.1.dev23+g8365110e2)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Readable</span></code></a> | <a class="reference external" href="https://blueskyproject.io/bluesky/main/hardware.html#bluesky.protocols.EventCollectable" title="(in bluesky v1.16.1.dev23+g8365110e2)"><code class="xref py py-class docutils literal notranslate"><span class="pre">EventCollectable</span></code></a> | <a class="reference external" href="https://blueskyproject.io/bluesky/main/hardware.html#bluesky.protocols.EventPageCollectable" title="(in bluesky v1.16.1.dev23+g8365110e2)"><code class="xref py py-class docutils literal notranslate"><span class="pre">EventPageCollectable</span></code></a></p>
+<dd><p>alias of <a class="reference external" href="https://blueskyproject.io/bluesky/main/hardware.html#bluesky.protocols.Readable" title="(in bluesky v1.16.1.dev41+gc72afe9d1)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Readable</span></code></a> | <a class="reference external" href="https://blueskyproject.io/bluesky/main/hardware.html#bluesky.protocols.EventCollectable" title="(in bluesky v1.16.1.dev41+gc72afe9d1)"><code class="xref py py-class docutils literal notranslate"><span class="pre">EventCollectable</span></code></a> | <a class="reference external" href="https://blueskyproject.io/bluesky/main/hardware.html#bluesky.protocols.EventPageCollectable" title="(in bluesky v1.16.1.dev41+gc72afe9d1)"><code class="xref py py-class docutils literal notranslate"><span class="pre">EventPageCollectable</span></code></a></p>
 </dd></dl>
 
 </section>
@@ -824,7 +824,7 @@ Users should use the concrete subclasses <a class="reference internal" href="#bl
 <dl class="py class">
 <dt class="sig sig-object py" id="bluesky_adaptive.protocols.OptimizationProblem">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">bluesky_adaptive.protocols.</span></span><span class="sig-name descname"><span class="pre">OptimizationProblem</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">optimizer</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">actuators</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sensors</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">evaluation_function</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">acquisition_plan</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">optimization_uid</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/bluesky_adaptive/protocols.html#OptimizationProblem"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bluesky_adaptive.protocols.OptimizationProblem" title="Link to this definition">#</a></dt>
-<dd><p>Bases: <a class="reference internal" href="#bluesky_adaptive.protocols.BaseOptimizationProblem" title="bluesky_adaptive.protocols.BaseOptimizationProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">BaseOptimizationProblem</span></code></a>[<a class="reference internal" href="#bluesky_adaptive.protocols.MovableHasName" title="bluesky_adaptive.protocols.MovableHasName"><code class="xref py py-class docutils literal notranslate"><span class="pre">MovableHasName</span></code></a> | <a class="reference external" href="https://blueskyproject.io/bluesky/main/hardware.html#bluesky.protocols.Flyable" title="(in bluesky v1.16.1.dev23+g8365110e2)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Flyable</span></code></a>, <a class="reference external" href="https://blueskyproject.io/bluesky/main/hardware.html#bluesky.protocols.Readable" title="(in bluesky v1.16.1.dev23+g8365110e2)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Readable</span></code></a> | <a class="reference external" href="https://blueskyproject.io/bluesky/main/hardware.html#bluesky.protocols.EventCollectable" title="(in bluesky v1.16.1.dev23+g8365110e2)"><code class="xref py py-class docutils literal notranslate"><span class="pre">EventCollectable</span></code></a> | <a class="reference external" href="https://blueskyproject.io/bluesky/main/hardware.html#bluesky.protocols.EventPageCollectable" title="(in bluesky v1.16.1.dev23+g8365110e2)"><code class="xref py py-class docutils literal notranslate"><span class="pre">EventPageCollectable</span></code></a>, <code class="xref py py-obj docutils literal notranslate"><span class="pre">TUid</span></code>, <a class="reference internal" href="#bluesky_adaptive.protocols.AcquisitionPlan" title="bluesky_adaptive.protocols.AcquisitionPlan"><code class="xref py py-class docutils literal notranslate"><span class="pre">AcquisitionPlan</span></code></a>[<code class="xref py py-obj docutils literal notranslate"><span class="pre">TUid</span></code>]], <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Generic" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Generic</span></code></a>[<code class="xref py py-obj docutils literal notranslate"><span class="pre">TUid</span></code>]</p>
+<dd><p>Bases: <a class="reference internal" href="#bluesky_adaptive.protocols.BaseOptimizationProblem" title="bluesky_adaptive.protocols.BaseOptimizationProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">BaseOptimizationProblem</span></code></a>[<a class="reference internal" href="#bluesky_adaptive.protocols.MovableHasName" title="bluesky_adaptive.protocols.MovableHasName"><code class="xref py py-class docutils literal notranslate"><span class="pre">MovableHasName</span></code></a> | <a class="reference external" href="https://blueskyproject.io/bluesky/main/hardware.html#bluesky.protocols.Flyable" title="(in bluesky v1.16.1.dev41+gc72afe9d1)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Flyable</span></code></a>, <a class="reference external" href="https://blueskyproject.io/bluesky/main/hardware.html#bluesky.protocols.Readable" title="(in bluesky v1.16.1.dev41+gc72afe9d1)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Readable</span></code></a> | <a class="reference external" href="https://blueskyproject.io/bluesky/main/hardware.html#bluesky.protocols.EventCollectable" title="(in bluesky v1.16.1.dev41+gc72afe9d1)"><code class="xref py py-class docutils literal notranslate"><span class="pre">EventCollectable</span></code></a> | <a class="reference external" href="https://blueskyproject.io/bluesky/main/hardware.html#bluesky.protocols.EventPageCollectable" title="(in bluesky v1.16.1.dev41+gc72afe9d1)"><code class="xref py py-class docutils literal notranslate"><span class="pre">EventPageCollectable</span></code></a>, <code class="xref py py-obj docutils literal notranslate"><span class="pre">TUid</span></code>, <a class="reference internal" href="#bluesky_adaptive.protocols.AcquisitionPlan" title="bluesky_adaptive.protocols.AcquisitionPlan"><code class="xref py py-class docutils literal notranslate"><span class="pre">AcquisitionPlan</span></code></a>[<code class="xref py py-obj docutils literal notranslate"><span class="pre">TUid</span></code>]], <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Generic" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Generic</span></code></a>[<code class="xref py py-obj docutils literal notranslate"><span class="pre">TUid</span></code>]</p>
 <p>An optimization problem to solve. Immutable once initialized.</p>
 <p>This dataclass encapsulates all components needed for optimization into a single
 immutable structure. It is typically created via <a class="reference internal" href="ax/agent.html#bluesky_adaptive.ax.Agent.to_optimization_problem" title="bluesky_adaptive.ax.Agent.to_optimization_problem"><code class="xref py py-meth docutils literal notranslate"><span class="pre">bluesky_adaptive.ax.Agent.to_optimization_problem()</span></code></a>
@@ -1059,6 +1059,75 @@ The checkpoint method then saves or updates to that pre-configured location.</p>
 </dd></dl>
 
 </section>
+<section id="reportspoints">
+<h2>ReportsPoints<a class="headerlink" href="#reportspoints" title="Link to this heading">#</a></h2>
+<dl class="py class">
+<dt class="sig sig-object py" id="bluesky_adaptive.protocols.ReportsPoints">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">bluesky_adaptive.protocols.</span></span><span class="sig-name descname"><span class="pre">ReportsPoints</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/bluesky_adaptive/protocols.html#ReportsPoints"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bluesky_adaptive.protocols.ReportsPoints" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Protocol" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Protocol</span></code></a></p>
+<p>An optimizer that reports evaluated points as structured parameters and outcomes.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="bluesky_adaptive.protocols.ReportsPoints.describe_points">
+<span class="sig-name descname"><span class="pre">describe_points</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/bluesky_adaptive/protocols.html#ReportsPoints.describe_points"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bluesky_adaptive.protocols.ReportsPoints.describe_points" title="Link to this definition">#</a></dt>
+<dd><p>Describe every parameter and outcome field that <a class="reference internal" href="#bluesky_adaptive.protocols.ReportsPoints.report_points" title="bluesky_adaptive.protocols.ReportsPoints.report_points"><code class="xref py py-meth docutils literal notranslate"><span class="pre">report_points()</span></code></a> reports.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>dict[str, DataKey]</dt><dd><p>The data key of each field, keyed by field name.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bluesky_adaptive.protocols.ReportsPoints.report_points">
+<span class="sig-name descname"><span class="pre">report_points</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">suggestions</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">outcomes</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/bluesky_adaptive/protocols.html#ReportsPoints.report_points"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bluesky_adaptive.protocols.ReportsPoints.report_points" title="Link to this definition">#</a></dt>
+<dd><p>Report the parameters and outcomes of evaluated points, whether or not they have been ingested.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>suggestions</strong><span class="classifier">Sequence[Mapping]</span></dt><dd><p>The evaluated suggestions, each with an <code class="docutils literal notranslate"><span class="pre">&quot;_id&quot;</span></code>.</p>
+</dd>
+<dt><strong>outcomes</strong><span class="classifier">Sequence[Mapping]</span></dt><dd><p>Their outcomes, matched to the suggestions by <code class="docutils literal notranslate"><span class="pre">&quot;_id&quot;</span></code>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Sequence[tuple[Any, Mapping, Mapping]]</dt><dd><dl class="simple">
+<dt>For each suggestion, in order, a tuple of:</dt><dd><ul class="simple">
+<li><p>the <code class="docutils literal notranslate"><span class="pre">&quot;_id&quot;</span></code></p></li>
+<li><p>its parameters</p></li>
+<li><p>its outcomes</p></li>
+</ul>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+</section>
+<section id="hasmetadata">
+<h2>HasMetadata<a class="headerlink" href="#hasmetadata" title="Link to this heading">#</a></h2>
+<dl class="py class">
+<dt class="sig sig-object py" id="bluesky_adaptive.protocols.HasMetadata">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">bluesky_adaptive.protocols.</span></span><span class="sig-name descname"><span class="pre">HasMetadata</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/bluesky_adaptive/protocols.html#HasMetadata"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bluesky_adaptive.protocols.HasMetadata" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Protocol" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Protocol</span></code></a></p>
+<p>An optimizer with metadata to record in the start document of its optimization runs.</p>
+<dl class="py property">
+<dt class="sig sig-object py" id="bluesky_adaptive.protocols.HasMetadata.metadata">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">metadata</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><span class="pre">Mapping</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#bluesky_adaptive.protocols.HasMetadata.metadata" title="Link to this definition">#</a></dt>
+<dd><p>JSON-serializable metadata, read when each optimization run starts.</p>
+</dd></dl>
+
+</dd></dl>
+
+</section>
 </section>
 
 
@@ -1197,6 +1266,21 @@ The checkpoint method then saves or updates to that pre-configured location.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#checkpointable">Checkpointable</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.protocols.Checkpointable"><code class="docutils literal notranslate"><span class="pre">Checkpointable</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.protocols.Checkpointable.checkpoint"><code class="docutils literal notranslate"><span class="pre">Checkpointable.checkpoint()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reportspoints">ReportsPoints</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.protocols.ReportsPoints"><code class="docutils literal notranslate"><span class="pre">ReportsPoints</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.protocols.ReportsPoints.describe_points"><code class="docutils literal notranslate"><span class="pre">ReportsPoints.describe_points()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.protocols.ReportsPoints.report_points"><code class="docutils literal notranslate"><span class="pre">ReportsPoints.report_points()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hasmetadata">HasMetadata</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.protocols.HasMetadata"><code class="docutils literal notranslate"><span class="pre">HasMetadata</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#bluesky_adaptive.protocols.HasMetadata.metadata"><code class="docutils literal notranslate"><span class="pre">HasMetadata.metadata</span></code></a></li>
 </ul>
 </li>
 </ul>

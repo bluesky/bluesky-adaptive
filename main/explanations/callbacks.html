@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Optimization Callbacks &#8212; Bluesky Adaptive 1.0.2.dev35 documentation</title>
+    <title>Optimization Callbacks &#8212; Bluesky Adaptive 1.0.2.dev36 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=d98a6c91"></script>
+    <script src="../_static/documentation_options.js?v=ee72e6fb"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -65,7 +65,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev35" />
+  <meta name="docsearch:version" content="1.0.2.dev36" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -554,14 +554,21 @@ optimization run records as <code class="docutils literal notranslate"><span cla
 <p>An optimization run contains the same document types as any other Bluesky run:</p>
 <dl class="simple">
 <dt><code class="docutils literal notranslate"><span class="pre">start</span></code></dt><dd><p>Run-level context such as the plan name and arguments, the optimizer, actuator and sensor
-names, and the optimization UID.</p>
+names, the optimization UID, and the metadata of an optimizer that implements
+<a class="reference internal" href="../reference/protocols.html#bluesky_adaptive.protocols.HasMetadata" title="bluesky_adaptive.protocols.HasMetadata"><code class="xref py py-class docutils literal notranslate"><span class="pre">HasMetadata</span></code></a>.</p>
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">descriptor</span></code></dt><dd><p>One <code class="docutils literal notranslate"><span class="pre">primary</span></code> stream. Its <code class="docutils literal notranslate"><span class="pre">object_keys</span></code> name the parameter fields under <code class="docutils literal notranslate"><span class="pre">&quot;parameters&quot;</span></code>
-and the outcome fields under <code class="docutils literal notranslate"><span class="pre">&quot;outcomes&quot;</span></code>.</p>
+and the outcome fields under <code class="docutils literal notranslate"><span class="pre">&quot;outcomes&quot;</span></code>. If the optimizer implements
+<a class="reference internal" href="../reference/protocols.html#bluesky_adaptive.protocols.ReportsPoints" title="bluesky_adaptive.protocols.ReportsPoints"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReportsPoints</span></code></a>, as <a class="reference internal" href="../reference/ax/optimizer.html#bluesky_adaptive.ax.optimizer.AxOptimizer" title="bluesky_adaptive.ax.optimizer.AxOptimizer"><code class="xref py py-class docutils literal notranslate"><span class="pre">AxOptimizer</span></code></a>
+does, its <code class="docutils literal notranslate"><span class="pre">describe_points()</span></code> method defines these fields and their data keys;
+otherwise the first evaluated point defines them.</p>
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">event</span></code></dt><dd><p>One event per evaluated point: its parameter and outcome values, its suggestion ID
 (<code class="docutils literal notranslate"><span class="pre">adaptive_suggestion_id</span></code>), its iteration (<code class="docutils literal notranslate"><span class="pre">adaptive_iteration</span></code>), and the UID returned by
-the acquisition plan (<code class="docutils literal notranslate"><span class="pre">adaptive_acquisition_uid</span></code>), or the queue item UID for a <code class="docutils literal notranslate"><span class="pre">QueueserverAgent</span></code>.</p>
+the acquisition plan (<code class="docutils literal notranslate"><span class="pre">adaptive_acquisition_uid</span></code>), or the queue item UID for a <code class="docutils literal notranslate"><span class="pre">QueueserverAgent</span></code>.
+If the optimizer reports points, the values are what its <code class="docutils literal notranslate"><span class="pre">report_points()</span></code> returns after the step is
+ingested, such as each Ax metric’s mean and standard error (<code class="docutils literal notranslate"><span class="pre">&lt;metric&gt;_sem</span></code>). A field it reports but had
+not described after the run’s first step is not recorded, and a warning is logged.</p>
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">stop</span></code></dt><dd><p>Completion status and reason, useful for summaries or cleanup.</p>
 </dd>

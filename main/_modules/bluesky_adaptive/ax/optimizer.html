@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>bluesky_adaptive.ax.optimizer &#8212; Bluesky Adaptive 1.0.2.dev35 documentation</title>
+    <title>bluesky_adaptive.ax.optimizer &#8212; Bluesky Adaptive 1.0.2.dev36 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=d98a6c91"></script>
+    <script src="../../../_static/documentation_options.js?v=ee72e6fb"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -420,7 +420,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev35" />
+  <meta name="docsearch:version" content="1.0.2.dev36" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -845,22 +845,68 @@ window.runMermaid = runMermaid;</script>
   <h1>Source code for bluesky_adaptive.ax.optimizer</h1><div class="highlight"><pre>
 <span></span><span class="sd">"""An optimizer protocol implementation for Ax."""</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Hashable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Literal</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">ax</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChoiceParameterConfig</span><span class="p">,</span> <span class="n">Client</span><span class="p">,</span> <span class="n">RangeParameterConfig</span><span class="p">,</span> <span class="n">TOutcome</span><span class="p">,</span> <span class="n">TParameterization</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">ax.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">MultiObjectiveOptimizationConfig</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">ax.core.parameter</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChoiceParameter</span><span class="p">,</span> <span class="n">RangeParameter</span>
+
+<span class="c1"># Ax's parser of one metric's outcome, reused so that reported outcomes match what Ax ingests.</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">ax.core.evaluations_to_data</span><span class="w"> </span><span class="kn">import</span> <span class="n">_validate_and_extract_single_metric_data</span>  <span class="c1"># noqa: PLC2701</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">ax.core.parameter</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChoiceParameter</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">,</span> <span class="n">ParameterType</span><span class="p">,</span> <span class="n">RangeParameter</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">ax.core.trial_status</span><span class="w"> </span><span class="kn">import</span> <span class="n">TrialStatus</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">ax.core.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">TParamValue</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">ax.global_stopping.strategies.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseGlobalStoppingStrategy</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">event_model</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataKey</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">..protocols</span><span class="w"> </span><span class="kn">import</span> <span class="n">ID_KEY</span><span class="p">,</span> <span class="n">CanRegisterSuggestions</span><span class="p">,</span> <span class="n">Checkpointable</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">SupportsStoppingCriteria</span><span class="p">,</span> <span class="n">TrialFaultAware</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..protocols</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">ID_KEY</span><span class="p">,</span>
+    <span class="n">CanRegisterSuggestions</span><span class="p">,</span>
+    <span class="n">Checkpointable</span><span class="p">,</span>
+    <span class="n">HasMetadata</span><span class="p">,</span>
+    <span class="n">Optimizer</span><span class="p">,</span>
+    <span class="n">ReportsPoints</span><span class="p">,</span>
+    <span class="n">SupportsStoppingCriteria</span><span class="p">,</span>
+    <span class="n">TrialFaultAware</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">_SOURCE</span> <span class="o">=</span> <span class="s2">"ax"</span>
+<span class="n">_SEM_SUFFIX</span> <span class="o">=</span> <span class="s2">"_sem"</span>
+<span class="n">_NUMERIC_DTYPES</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">ParameterType</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Literal</span><span class="p">[</span><span class="s2">"boolean"</span><span class="p">,</span> <span class="s2">"integer"</span><span class="p">,</span> <span class="s2">"number"</span><span class="p">],</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="n">ParameterType</span><span class="o">.</span><span class="n">BOOL</span><span class="p">:</span> <span class="p">(</span><span class="s2">"boolean"</span><span class="p">,</span> <span class="s2">"|b1"</span><span class="p">),</span>
+    <span class="n">ParameterType</span><span class="o">.</span><span class="n">INT</span><span class="p">:</span> <span class="p">(</span><span class="s2">"integer"</span><span class="p">,</span> <span class="s2">"&lt;i8"</span><span class="p">),</span>
+    <span class="n">ParameterType</span><span class="o">.</span><span class="n">FLOAT</span><span class="p">:</span> <span class="p">(</span><span class="s2">"number"</span><span class="p">,</span> <span class="s2">"&lt;f8"</span><span class="p">),</span>
+<span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_parameter_data_key</span><span class="p">(</span><span class="n">parameter</span><span class="p">:</span> <span class="n">Parameter</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">DataKey</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the data key of a parameter, with a range's bounds as control limits and a string choice's choices."""</span>
+    <span class="k">if</span> <span class="n">parameter</span><span class="o">.</span><span class="n">parameter_type</span> <span class="ow">is</span> <span class="n">ParameterType</span><span class="o">.</span><span class="n">STRING</span><span class="p">:</span>
+        <span class="n">data_key</span> <span class="o">=</span> <span class="n">DataKey</span><span class="p">(</span><span class="n">source</span><span class="o">=</span><span class="n">_SOURCE</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">"string"</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">[])</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">parameter</span><span class="p">,</span> <span class="n">ChoiceParameter</span><span class="p">):</span>
+            <span class="n">choices</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">parameter</span><span class="o">.</span><span class="n">values</span><span class="p">]</span>
+            <span class="n">data_key</span><span class="p">[</span><span class="s2">"choices"</span><span class="p">]</span> <span class="o">=</span> <span class="n">choices</span>
+            <span class="n">data_key</span><span class="p">[</span><span class="s2">"dtype_numpy"</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"&lt;U</span><span class="si">{</span><span class="nb">max</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">len</span><span class="p">,</span><span class="w"> </span><span class="n">choices</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">return</span> <span class="n">data_key</span>
+    <span class="n">dtype</span><span class="p">,</span> <span class="n">dtype_numpy</span> <span class="o">=</span> <span class="n">_NUMERIC_DTYPES</span><span class="p">[</span><span class="n">parameter</span><span class="o">.</span><span class="n">parameter_type</span><span class="p">]</span>
+    <span class="n">data_key</span> <span class="o">=</span> <span class="n">DataKey</span><span class="p">(</span><span class="n">source</span><span class="o">=</span><span class="n">_SOURCE</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">[],</span> <span class="n">dtype_numpy</span><span class="o">=</span><span class="n">dtype_numpy</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">parameter</span><span class="p">,</span> <span class="n">RangeParameter</span><span class="p">):</span>
+        <span class="n">data_key</span><span class="p">[</span><span class="s2">"limits"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"control"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"low"</span><span class="p">:</span> <span class="n">parameter</span><span class="o">.</span><span class="n">lower</span><span class="p">,</span> <span class="s2">"high"</span><span class="p">:</span> <span class="n">parameter</span><span class="o">.</span><span class="n">upper</span><span class="p">}}</span>
+    <span class="k">return</span> <span class="n">data_key</span>
 
 
 <div class="viewcode-block" id="AxOptimizer">
 <a class="viewcode-back" href="../../../reference/ax/optimizer.html#bluesky_adaptive.ax.optimizer.AxOptimizer">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">AxOptimizer</span><span class="p">(</span><span class="n">Optimizer</span><span class="p">,</span> <span class="n">Checkpointable</span><span class="p">,</span> <span class="n">CanRegisterSuggestions</span><span class="p">,</span> <span class="n">TrialFaultAware</span><span class="p">,</span> <span class="n">SupportsStoppingCriteria</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">AxOptimizer</span><span class="p">(</span>
+    <span class="n">Optimizer</span><span class="p">,</span>
+    <span class="n">Checkpointable</span><span class="p">,</span>
+    <span class="n">CanRegisterSuggestions</span><span class="p">,</span>
+    <span class="n">TrialFaultAware</span><span class="p">,</span>
+    <span class="n">SupportsStoppingCriteria</span><span class="p">,</span>
+    <span class="n">ReportsPoints</span><span class="p">,</span>
+    <span class="n">HasMetadata</span><span class="p">,</span>
+<span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    An optimizer that uses Ax as the backend for optimization and experiment tracking.</span>
 
@@ -979,6 +1025,102 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">ax_client</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Client</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The underlying Ax ``Client`` used for experiment management."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_client</span>
+
+<div class="viewcode-block" id="AxOptimizer.describe_points">
+<a class="viewcode-back" href="../../../reference/ax/optimizer.html#bluesky_adaptive.ax.optimizer.AxOptimizer.describe_points">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">describe_points</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">DataKey</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Describe the fields that :meth:`report_points` reports: each parameter, and each metric's mean and standard error.</span>
+
+<span class="sd">        A metric ``m`` is reported as ``m``, its mean, and ``m_sem``, its standard error. Range parameters carry</span>
+<span class="sd">        their bounds as control limits, and string choice parameters their choices.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        dict[str, DataKey]</span>
+<span class="sd">            The data key of each field.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        ValueError</span>
+<span class="sd">            If a metric's field has the name of another field, as for metrics named ``"y"`` and ``"y_sem"``.</span>
+<span class="sd">        """</span>
+        <span class="n">experiment</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_client</span><span class="o">.</span><span class="n">_experiment</span>
+        <span class="n">data_keys</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">_parameter_data_key</span><span class="p">(</span><span class="n">parameter</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">experiment</span><span class="o">.</span><span class="n">search_space</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+        <span class="k">for</span> <span class="n">metric</span> <span class="ow">in</span> <span class="n">experiment</span><span class="o">.</span><span class="n">metrics</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="p">(</span><span class="n">metric</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">metric</span><span class="si">}{</span><span class="n">_SEM_SUFFIX</span><span class="si">}</span><span class="s2">"</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">data_keys</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"Metric </span><span class="si">{</span><span class="n">metric</span><span class="si">!r}</span><span class="s2"> is reported as the field </span><span class="si">{</span><span class="n">field</span><span class="si">!r}</span><span class="s2">, which is also the name of a parameter "</span>
+                        <span class="s2">"or of another metric's field."</span>
+                    <span class="p">)</span>
+                <span class="n">data_keys</span><span class="p">[</span><span class="n">field</span><span class="p">]</span> <span class="o">=</span> <span class="n">DataKey</span><span class="p">(</span><span class="n">source</span><span class="o">=</span><span class="n">_SOURCE</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">"number"</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">[],</span> <span class="n">dtype_numpy</span><span class="o">=</span><span class="s2">"&lt;f8"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">data_keys</span></div>
+
+
+<div class="viewcode-block" id="AxOptimizer.report_points">
+<a class="viewcode-back" href="../../../reference/ax/optimizer.html#bluesky_adaptive.ax.optimizer.AxOptimizer.report_points">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">report_points</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">suggestions</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span> <span class="n">outcomes</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">]</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Hashable</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]]:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Report points with each outcome parsed as Ax ingests it.</span>
+
+<span class="sd">        The outcomes hold the mean ``m`` and standard error ``m_sem`` of each metric of the experiment and each</span>
+<span class="sd">        outcome, NaN for a metric that the outcome lacks or a standard error it does not give.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        suggestions : Sequence[Mapping]</span>
+<span class="sd">            The evaluated suggestions.</span>
+<span class="sd">        outcomes : Sequence[Mapping]</span>
+<span class="sd">            Their outcomes, matched by ``"_id"``.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        list[tuple[Hashable, dict[str, Any], dict[str, float]]]</span>
+<span class="sd">            For each suggestion, in order, a tuple of its ID, its parameters, and its outcomes.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        ax.exceptions.core.UserInputError</span>
+<span class="sd">            If an outcome value is neither a number nor a ``(mean, sem)`` pair.</span>
+<span class="sd">        """</span>
+        <span class="n">metrics</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_client</span><span class="o">.</span><span class="n">_experiment</span><span class="o">.</span><span class="n">metrics</span>
+        <span class="n">outcome_by_id</span> <span class="o">=</span> <span class="p">{</span><span class="n">outcome</span><span class="p">[</span><span class="n">ID_KEY</span><span class="p">]:</span> <span class="n">outcome</span> <span class="k">for</span> <span class="n">outcome</span> <span class="ow">in</span> <span class="n">outcomes</span><span class="p">}</span>
+        <span class="n">points</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Hashable</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">suggestion</span> <span class="ow">in</span> <span class="n">suggestions</span><span class="p">:</span>
+            <span class="n">point_id</span> <span class="o">=</span> <span class="n">suggestion</span><span class="p">[</span><span class="n">ID_KEY</span><span class="p">]</span>
+            <span class="n">outcome</span> <span class="o">=</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">value</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">outcome_by_id</span><span class="p">[</span><span class="n">point_id</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">key</span> <span class="o">!=</span> <span class="n">ID_KEY</span><span class="p">}</span>
+            <span class="n">reported</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="n">field</span><span class="p">:</span> <span class="n">math</span><span class="o">.</span><span class="n">nan</span>
+                <span class="k">for</span> <span class="n">metric</span> <span class="ow">in</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">([</span><span class="o">*</span><span class="n">metrics</span><span class="p">,</span> <span class="o">*</span><span class="n">outcome</span><span class="p">])</span>
+                <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="p">(</span><span class="n">metric</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">metric</span><span class="si">}{</span><span class="n">_SEM_SUFFIX</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="p">}</span>
+            <span class="k">for</span> <span class="n">metric</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">outcome</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="n">mean</span><span class="p">,</span> <span class="n">sem</span> <span class="o">=</span> <span class="n">_validate_and_extract_single_metric_data</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+                <span class="n">reported</span><span class="p">[</span><span class="n">metric</span><span class="p">]</span> <span class="o">=</span> <span class="n">mean</span>
+                <span class="k">if</span> <span class="n">sem</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">reported</span><span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">metric</span><span class="si">}{</span><span class="n">_SEM_SUFFIX</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="n">sem</span>
+            <span class="n">points</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">point_id</span><span class="p">,</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">value</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">suggestion</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">key</span> <span class="o">!=</span> <span class="n">ID_KEY</span><span class="p">},</span> <span class="n">reported</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">points</span></div>
+
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">metadata</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""The parameter constraints and, if the experiment has them, the objective and outcome constraints."""</span>
+        <span class="n">experiment</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_client</span><span class="o">.</span><span class="n">_experiment</span>
+        <span class="n">metadata</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"parameter_constraints"</span><span class="p">:</span> <span class="p">[</span>
+                <span class="p">{</span><span class="s2">"weights"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">constraint</span><span class="o">.</span><span class="n">constraint_dict</span><span class="p">),</span> <span class="s2">"bound"</span><span class="p">:</span> <span class="n">constraint</span><span class="o">.</span><span class="n">bound</span><span class="p">,</span> <span class="s2">"equality"</span><span class="p">:</span> <span class="n">constraint</span><span class="o">.</span><span class="n">is_equality</span><span class="p">}</span>
+                <span class="k">for</span> <span class="n">constraint</span> <span class="ow">in</span> <span class="n">experiment</span><span class="o">.</span><span class="n">search_space</span><span class="o">.</span><span class="n">parameter_constraints</span>
+            <span class="p">]</span>
+        <span class="p">}</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">optimization_config</span> <span class="o">:=</span> <span class="n">experiment</span><span class="o">.</span><span class="n">optimization_config</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">outcome_constraints</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">optimization_config</span><span class="o">.</span><span class="n">outcome_constraints</span><span class="p">,</span> <span class="o">*</span><span class="n">optimization_config</span><span class="o">.</span><span class="n">objective_thresholds</span><span class="p">]</span>
+            <span class="n">metadata</span><span class="p">[</span><span class="s2">"objective"</span><span class="p">]</span> <span class="o">=</span> <span class="n">optimization_config</span><span class="o">.</span><span class="n">objective</span><span class="o">.</span><span class="n">expression</span>
+            <span class="n">metadata</span><span class="p">[</span><span class="s2">"outcome_constraints"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">constraint</span><span class="o">.</span><span class="n">expression</span> <span class="k">for</span> <span class="n">constraint</span> <span class="ow">in</span> <span class="n">outcome_constraints</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">metadata</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">fixed_parameters</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>

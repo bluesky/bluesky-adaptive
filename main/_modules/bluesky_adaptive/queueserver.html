@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>bluesky_adaptive.queueserver &#8212; Bluesky Adaptive 1.0.2.dev35 documentation</title>
+    <title>bluesky_adaptive.queueserver &#8212; Bluesky Adaptive 1.0.2.dev36 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=d98a6c91"></script>
+    <script src="../../_static/documentation_options.js?v=ee72e6fb"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -420,7 +420,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev35" />
+  <meta name="docsearch:version" content="1.0.2.dev36" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -881,6 +881,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">CanRegisterSuggestions</span><span class="p">,</span>
     <span class="n">DocumentCallback</span><span class="p">,</span>
     <span class="n">QueueserverOptimizationProblem</span><span class="p">,</span>
+    <span class="n">ReportsPoints</span><span class="p">,</span>
     <span class="n">TrialFaultAware</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">_maybe_checkpoint</span><span class="p">,</span> <span class="n">_validate_outcomes</span><span class="p">,</span> <span class="n">_validate_suggestions</span><span class="p">,</span> <span class="n">collect_optimization_metadata</span>
@@ -1358,13 +1359,20 @@ window.runMermaid = runMermaid;</script>
         <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Evaluated </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">outcomes</span><span class="p">)</span><span class="si">}</span><span class="s2"> outcomes"</span><span class="p">)</span>
 
         <span class="c1"># Ingest into optimizer</span>
-        <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">to_thread</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_problem</span><span class="o">.</span><span class="n">optimizer</span><span class="o">.</span><span class="n">ingest</span><span class="p">,</span> <span class="n">outcomes</span><span class="p">)</span>
+        <span class="n">optimizer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_problem</span><span class="o">.</span><span class="n">optimizer</span>
+        <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">to_thread</span><span class="p">(</span><span class="n">optimizer</span><span class="o">.</span><span class="n">ingest</span><span class="p">,</span> <span class="n">outcomes</span><span class="p">)</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_state</span><span class="o">.</span><span class="n">uids</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">item_uid</span><span class="p">)</span>
         <span class="c1"># Ingested suggestions are no longer in flight.</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_state</span><span class="o">.</span><span class="n">current_suggestions</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="c1"># Recorded after ingesting, so that a failing callback cannot cost the optimizer an evaluated step.</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_recorder</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_state</span><span class="o">.</span><span class="n">record_iteration</span><span class="p">,</span> <span class="n">item_uid</span><span class="p">,</span> <span class="n">suggestions</span><span class="p">,</span> <span class="n">outcomes</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">optimizer</span><span class="p">,</span> <span class="n">ReportsPoints</span><span class="p">):</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_recorder</span><span class="o">.</span><span class="n">data_keys</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_recorder</span><span class="o">.</span><span class="n">data_keys</span> <span class="o">=</span> <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">to_thread</span><span class="p">(</span><span class="n">optimizer</span><span class="o">.</span><span class="n">describe_points</span><span class="p">)</span>
+            <span class="n">points</span> <span class="o">=</span> <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">to_thread</span><span class="p">(</span><span class="n">optimizer</span><span class="o">.</span><span class="n">report_points</span><span class="p">,</span> <span class="n">suggestions</span><span class="p">,</span> <span class="n">outcomes</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_recorder</span><span class="o">.</span><span class="n">record_points</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_state</span><span class="o">.</span><span class="n">record_iteration</span><span class="p">,</span> <span class="n">item_uid</span><span class="p">,</span> <span class="n">points</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_recorder</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_state</span><span class="o">.</span><span class="n">record_iteration</span><span class="p">,</span> <span class="n">item_uid</span><span class="p">,</span> <span class="n">suggestions</span><span class="p">,</span> <span class="n">outcomes</span><span class="p">)</span>
         <span class="c1"># Checkpoint optimizer, if applicable; _maybe_checkpoint takes the 0-based iteration, like optimize passes.</span>
         <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">to_thread</span><span class="p">(</span>
             <span class="n">_maybe_checkpoint</span><span class="p">,</span>

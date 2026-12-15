@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Release History &#8212; Bluesky Adaptive 1.0.2.dev35 documentation</title>
+    <title>Release History &#8212; Bluesky Adaptive 1.0.2.dev36 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=d98a6c91"></script>
+    <script src="_static/documentation_options.js?v=ee72e6fb"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -64,7 +64,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev35" />
+  <meta name="docsearch:version" content="1.0.2.dev36" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -538,6 +538,16 @@ optimization run.</p></li>
 <code class="docutils literal notranslate"><span class="pre">repr</span></code>. The descriptor’s <code class="docutils literal notranslate"><span class="pre">object_keys</span></code> name the parameter (<code class="docutils literal notranslate"><span class="pre">&quot;parameters&quot;</span></code>) and outcome (<code class="docutils literal notranslate"><span class="pre">&quot;outcomes&quot;</span></code>)
 fields instead of <code class="docutils literal notranslate"><span class="pre">DataKey</span></code> <code class="docutils literal notranslate"><span class="pre">source</span></code> values. Parameter and outcome names must not start with <code class="docutils literal notranslate"><span class="pre">adaptive_</span></code>,
 and a parameter and an outcome must not share a name.</p></li>
+<li><p>Optimization runs of an optimizer that implements the new <code class="docutils literal notranslate"><span class="pre">bluesky_adaptive.protocols.ReportsPoints</span></code> record the
+fields that its <code class="docutils literal notranslate"><span class="pre">describe_points()</span></code> returns once the run’s first step is ingested, with the parameters and
+outcomes that its <code class="docutils literal notranslate"><span class="pre">report_points(suggestions,</span> <span class="pre">outcomes)</span></code> returns after each step is ingested, instead of the
+suggestions and outcomes. A field that it reports but did not describe then is not recorded, and a warning is logged
+(<a class="reference external" href="https://github.com/bluesky/bluesky-adaptive/issues/82">#82</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">AxOptimizer</span></code> implements <code class="docutils literal notranslate"><span class="pre">ReportsPoints</span></code>. Its optimization runs record each suggested parameter and, for each
+metric <code class="docutils literal notranslate"><span class="pre">m</span></code> of the experiment, its mean as <code class="docutils literal notranslate"><span class="pre">m</span></code> and its standard error as <code class="docutils literal notranslate"><span class="pre">m_sem</span></code>, parsed as Ax ingests outcomes
+and NaN when the evaluation gave none. Ax adds an outcome that is not one of the experiment’s metrics as a tracking
+metric when it is ingested, so one that first appears after a run’s first step is recorded from the next run on;
+configure it beforehand, for example with <code class="docutils literal notranslate"><span class="pre">ax_client.configure_tracking_metrics</span></code>, to record it in every run.</p></li>
 <li><p>Removed <code class="docutils literal notranslate"><span class="pre">OptimizationCallbackRouter</span></code>, <code class="docutils literal notranslate"><span class="pre">optimize_step</span></code> (use <code class="docutils literal notranslate"><span class="pre">optimize</span></code> with <code class="docutils literal notranslate"><span class="pre">iterations=1</span></code>),
 <code class="docutils literal notranslate"><span class="pre">plan_stubs.read_step</span></code>, <code class="docutils literal notranslate"><span class="pre">utils.InferredReadable</span></code>, <code class="docutils literal notranslate"><span class="pre">utils.Source</span></code>, the <code class="docutils literal notranslate"><span class="pre">readable_cache</span></code> argument of
 <code class="docutils literal notranslate"><span class="pre">optimize</span></code>, <code class="docutils literal notranslate"><span class="pre">optimize_in_run</span></code>, and <code class="docutils literal notranslate"><span class="pre">sample_suggestions</span></code>, and the <code class="docutils literal notranslate"><span class="pre">plans.OPTIMIZE_RUN_KEY</span></code>,
@@ -563,6 +573,12 @@ runner’s value must build it from its <code class="docutils literal notranslat
 <section id="features">
 <h3>Features<a class="headerlink" href="#features" title="Link to this heading">#</a></h3>
 <ul class="simple">
+<li><p>The start document of an optimization run records the <code class="docutils literal notranslate"><span class="pre">metadata</span></code> of an optimizer that implements the new
+<code class="docutils literal notranslate"><span class="pre">bluesky_adaptive.protocols.HasMetadata</span></code> under <code class="docutils literal notranslate"><span class="pre">start[&quot;bluesky-adaptive&quot;][&quot;optimizer_metadata&quot;]</span></code>.
+<code class="docutils literal notranslate"><span class="pre">AxOptimizer</span></code> reports its <code class="docutils literal notranslate"><span class="pre">objective</span></code> and <code class="docutils literal notranslate"><span class="pre">outcome_constraints</span></code> (including multi-objective thresholds) as Ax
+expressions, and its <code class="docutils literal notranslate"><span class="pre">parameter_constraints</span></code> as <code class="docutils literal notranslate"><span class="pre">weights</span></code>, <code class="docutils literal notranslate"><span class="pre">bound</span></code>, and <code class="docutils literal notranslate"><span class="pre">equality</span></code>. Its parameter data keys
+carry range bounds as <code class="docutils literal notranslate"><span class="pre">limits[&quot;control&quot;]</span></code> and string choices as <code class="docutils literal notranslate"><span class="pre">choices</span></code>
+(<a class="reference external" href="https://github.com/bluesky/bluesky-adaptive/issues/82">#82</a>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">OptimizationProblem</span></code> and <code class="docutils literal notranslate"><span class="pre">QueueserverOptimizationProblem</span></code> gain <code class="docutils literal notranslate"><span class="pre">optimization_uid</span></code>, which the <code class="docutils literal notranslate"><span class="pre">optimize</span></code>,
 <code class="docutils literal notranslate"><span class="pre">optimize_in_run</span></code>, and <code class="docutils literal notranslate"><span class="pre">sample_suggestions</span></code> runs record as <code class="docutils literal notranslate"><span class="pre">start[&quot;bluesky-adaptive&quot;][&quot;optimization_uid&quot;]</span></code>.
 <code class="docutils literal notranslate"><span class="pre">Agent</span></code> and <code class="docutils literal notranslate"><span class="pre">Scipy</span></code> generate one, expose it, and accept it to continue an optimization
@@ -654,8 +670,8 @@ received an unknown <code class="docutils literal notranslate"><span class="pre"
 </section>
 <section id="v1-0-1-2026-11-07">
 <h2>v1.0.1 (2026-11-07)<a class="headerlink" href="#v1-0-1-2026-11-07" title="Link to this heading">#</a></h2>
-<section id="id10">
-<h3>Breaking Changes<a class="headerlink" href="#id10" title="Link to this heading">#</a></h3>
+<section id="id12">
+<h3>Breaking Changes<a class="headerlink" href="#id12" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">CanRegisterSuggestions.register_suggestions</span></code> returns already-registered suggestions unchanged instead of
 assigning them a new <code class="docutils literal notranslate"><span class="pre">&quot;_id&quot;</span></code>. <code class="docutils literal notranslate"><span class="pre">AxOptimizer</span></code> and <code class="docutils literal notranslate"><span class="pre">XoptOptimizer</span></code> raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> if an <code class="docutils literal notranslate"><span class="pre">&quot;_id&quot;</span></code> is no
@@ -666,8 +682,8 @@ longer accepts <code class="docutils literal notranslate"><span class="pre">auto
 (<a class="reference external" href="https://github.com/bluesky/bluesky-adaptive/issues/84">#84</a>).</p></li>
 </ul>
 </section>
-<section id="id13">
-<h3>Features<a class="headerlink" href="#id13" title="Link to this heading">#</a></h3>
+<section id="id15">
+<h3>Features<a class="headerlink" href="#id15" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">QueueserverAgent</span></code> and <code class="docutils literal notranslate"><span class="pre">QueueserverOptimizationProblem</span></code> accept <code class="docutils literal notranslate"><span class="pre">acquisition_run_filter</span></code>, a predicate on
 the start document that selects the run to evaluate when the acquisition plan opens more than one run with
@@ -676,8 +692,8 @@ completed the iteration and the next one stopped the campaign with <code class="
 (<a class="reference external" href="https://github.com/bluesky/bluesky-adaptive/pull/86">#86</a>).</p></li>
 </ul>
 </section>
-<section id="id15">
-<h3>Bug Fixes<a class="headerlink" href="#id15" title="Link to this heading">#</a></h3>
+<section id="id17">
+<h3>Bug Fixes<a class="headerlink" href="#id17" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">AxOptimizer</span></code> and <code class="docutils literal notranslate"><span class="pre">XoptOptimizer</span></code> no longer register suggestions from <code class="docutils literal notranslate"><span class="pre">suggest()</span></code> a second time
 (<a class="reference external" href="https://github.com/bluesky/bluesky-adaptive/issues/83">#83</a>).</p></li>
@@ -693,8 +709,8 @@ saved the model’s repr, which restore rejected (<a class="reference external" 
 <h2>v1.0.0 (2026-10-26)<a class="headerlink" href="#v1-0-0-2026-10-26" title="Link to this heading">#</a></h2>
 <p>First release of Bluesky Adaptive built on the Blop v1.2.0 codebase
 (<a class="reference external" href="https://github.com/bluesky/blop">bluesky/blop</a>). Entries below prefixed with “blop” are Blop releases.</p>
-<section id="id19">
-<h3>Breaking Changes<a class="headerlink" href="#id19" title="Link to this heading">#</a></h3>
+<section id="id21">
+<h3>Breaking Changes<a class="headerlink" href="#id21" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>The package is renamed: replace <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">blop[...]</span></code> with <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">bluesky-adaptive[...]</span></code> and
 <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">blop</span></code> with <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">bluesky_adaptive</span></code>.</p></li>
@@ -709,8 +725,8 @@ saved the model’s repr, which restore rejected (<a class="reference external" 
 <h2>blop v1.2.0 (2026-10-23)<a class="headerlink" href="#blop-v1-2-0-2026-10-23" title="Link to this heading">#</a></h2>
 <p>This is the final feature release of Blop. Development continues in
 <a class="reference external" href="https://github.com/bluesky/bluesky-adaptive">bluesky-adaptive</a> 1.0.</p>
-<section id="id20">
-<h3>Features<a class="headerlink" href="#id20" title="Link to this heading">#</a></h3>
+<section id="id22">
+<h3>Features<a class="headerlink" href="#id22" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><strong>Single-run optimization (experimental)</strong>: <code class="docutils literal notranslate"><span class="pre">blop.plans.optimize_in_run</span></code> runs the optimization
 loop inside one Bluesky run, using <code class="docutils literal notranslate"><span class="pre">blop.plan_stubs.list_scan_in_run</span></code> for acquisition
@@ -724,8 +740,8 @@ metadata. Use it to match acquired data to suggestions
 (<a class="reference external" href="https://github.com/bluesky/blop/pull/378">#378</a>).</p></li>
 </ul>
 </section>
-<section id="id25">
-<h3>Breaking Changes<a class="headerlink" href="#id25" title="Link to this heading">#</a></h3>
+<section id="id27">
+<h3>Breaking Changes<a class="headerlink" href="#id27" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Optimization runs record one event per suggestion, with an <code class="docutils literal notranslate"><span class="pre">iteration</span></code> field, instead of one
 event per iteration with array values. <code class="docutils literal notranslate"><span class="pre">read_step</span></code> no longer takes <code class="docutils literal notranslate"><span class="pre">n_points</span></code>
@@ -741,8 +757,8 @@ event per iteration with array values. <code class="docutils literal notranslate
 exactly one outcome per suggestion ID (<a class="reference external" href="https://github.com/bluesky/blop/pull/353">#353</a>).</p></li>
 </ul>
 </section>
-<section id="id29">
-<h3>Bug Fixes<a class="headerlink" href="#id29" title="Link to this heading">#</a></h3>
+<section id="id31">
+<h3>Bug Fixes<a class="headerlink" href="#id31" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>String fields such as suggestion IDs are no longer truncated to the length of their first value
 (<a class="reference external" href="https://github.com/bluesky/blop/pull/363">#363</a>).</p></li>
@@ -760,8 +776,8 @@ exactly one outcome per suggestion ID (<a class="reference external" href="https
 </section>
 <section id="blop-v1-1-0-2026-08-26">
 <h2>blop v1.1.0 (2026-08-26)<a class="headerlink" href="#blop-v1-1-0-2026-08-26" title="Link to this heading">#</a></h2>
-<section id="id33">
-<h3>Features<a class="headerlink" href="#id33" title="Link to this heading">#</a></h3>
+<section id="id35">
+<h3>Features<a class="headerlink" href="#id35" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><strong>SciPy backend</strong>: The new <code class="docutils literal notranslate"><span class="pre">blop.scipy</span></code> namespace provides Bluesky-compatible
 wrappers for SciPy’s local minimization, SHGO, and dual annealing routines
@@ -785,8 +801,8 @@ XML descriptions and infer Bluesky-compatible motors and detectors
 (<a class="reference external" href="https://github.com/bluesky/blop/pull/317">#317</a>).</p></li>
 </ul>
 </section>
-<section id="id42">
-<h3>Compatibility Notes<a class="headerlink" href="#id42" title="Link to this heading">#</a></h3>
+<section id="id44">
+<h3>Compatibility Notes<a class="headerlink" href="#id44" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><strong>Optimization event identifier renamed</strong>: The <code class="docutils literal notranslate"><span class="pre">bluesky_uid</span></code> field in optimization event
 documents is now <code class="docutils literal notranslate"><span class="pre">acquisition_uid</span></code>. Acquisition plans may return any hashable identifier,
@@ -799,8 +815,8 @@ protocol implementations may need their annotations updated to satisfy static ty
 (<a class="reference external" href="https://github.com/bluesky/blop/pull/350">#350</a>).</p></li>
 </ul>
 </section>
-<section id="id45">
-<h3>Bug Fixes<a class="headerlink" href="#id45" title="Link to this heading">#</a></h3>
+<section id="id47">
+<h3>Bug Fixes<a class="headerlink" href="#id47" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Evaluation failures are now registered with fault-aware optimizers before the original
 exception is re-raised, preventing failed suggestions from remaining pending
@@ -829,8 +845,8 @@ allowed-device and allowed-plan validation, allowing remote errors to propagate 
 </section>
 <section id="blop-v1-0-0-2026-07-16">
 <h2>blop v1.0.0 (2026-07-16)<a class="headerlink" href="#blop-v1-0-0-2026-07-16" title="Link to this heading">#</a></h2>
-<section id="id53">
-<h3>Features<a class="headerlink" href="#id53" title="Link to this heading">#</a></h3>
+<section id="id55">
+<h3>Features<a class="headerlink" href="#id55" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><strong>Xopt backend</strong>: New optional <code class="docutils literal notranslate"><span class="pre">blop.xopt.XoptOptimizer</span></code> backend, installable via the
 <code class="docutils literal notranslate"><span class="pre">blop[xopt]</span></code> extra, implementing the <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>, <code class="docutils literal notranslate"><span class="pre">Checkpointable</span></code>,
@@ -854,8 +870,8 @@ additional runner properties (<code class="docutils literal notranslate"><span c
 (<a class="reference external" href="https://github.com/bluesky/blop/pull/291">#291</a>).</p></li>
 </ul>
 </section>
-<section id="id61">
-<h3>Breaking Changes<a class="headerlink" href="#id61" title="Link to this heading">#</a></h3>
+<section id="id63">
+<h3>Breaking Changes<a class="headerlink" href="#id63" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><strong>`QueueserverClient` now takes a `RemoteDispatcher`</strong>: Replaces the previous raw ZMQ address
 argument, giving users full control over how documents are dispatched from the queueserver
@@ -866,8 +882,8 @@ extra was also renamed from <code class="docutils literal notranslate"><span cla
 (<a class="reference external" href="https://github.com/bluesky/blop/pull/321">#321</a>).</p></li>
 </ul>
 </section>
-<section id="id64">
-<h3>Bug Fixes<a class="headerlink" href="#id64" title="Link to this heading">#</a></h3>
+<section id="id66">
+<h3>Bug Fixes<a class="headerlink" href="#id66" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Made <code class="docutils literal notranslate"><span class="pre">ChoiceDOF</span></code> hashable, fixing a bug when reconfiguring or fixing <code class="docutils literal notranslate"><span class="pre">ChoiceDOF</span></code> parameters
 (<a class="reference external" href="https://github.com/bluesky/blop/pull/301">#301</a>).</p></li>
@@ -881,8 +897,8 @@ correct <code class="docutils literal notranslate"><span class="pre">run_start</
 <li><p>Fixed the import path for <code class="docutils literal notranslate"><span class="pre">ContourPlot</span></code> (<a class="reference external" href="https://github.com/bluesky/blop/pull/281">#281</a>).</p></li>
 </ul>
 </section>
-<section id="id70">
-<h3>Dependency Changes<a class="headerlink" href="#id70" title="Link to this heading">#</a></h3>
+<section id="id72">
+<h3>Dependency Changes<a class="headerlink" href="#id72" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Reworked and clarified the optional-dependency structure, adding an <code class="docutils literal notranslate"><span class="pre">all</span></code> extra and
 renaming the <code class="docutils literal notranslate"><span class="pre">qs</span></code> extra to <code class="docutils literal notranslate"><span class="pre">queueserver</span></code>
@@ -917,8 +933,8 @@ general documentation maintenance pass
 </section>
 <section id="blop-v1-0-0b1-2026-04-17">
 <h2>blop v1.0.0b1 (2026-04-17)<a class="headerlink" href="#blop-v1-0-0b1-2026-04-17" title="Link to this heading">#</a></h2>
-<section id="id83">
-<h3>Features<a class="headerlink" href="#id83" title="Link to this heading">#</a></h3>
+<section id="id85">
+<h3>Features<a class="headerlink" href="#id85" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><strong>Manual suggestions</strong>: A new method for the Agent that allows manual
 optimization control (<a class="reference external" href="https://github.com/NSLS-II/blop/pull/235">#235</a>).</p></li>
@@ -947,8 +963,8 @@ devices (<a class="reference external" href="https://github.com/NSLS-II/blop/pul
 <li><p><strong>Python 3.13 support</strong> (<a class="reference external" href="https://github.com/NSLS-II/blop/pull/206">#206</a>).</p></li>
 </ul>
 </section>
-<section id="id97">
-<h3>Breaking Changes<a class="headerlink" href="#id97" title="Link to this heading">#</a></h3>
+<section id="id99">
+<h3>Breaking Changes<a class="headerlink" href="#id99" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><strong>Plans moved to top-level package</strong>: Plans are now imported from <code class="docutils literal notranslate"><span class="pre">blop.plans</span></code> instead of
 <code class="docutils literal notranslate"><span class="pre">blop.ax.plans</span></code> (<a class="reference external" href="https://github.com/NSLS-II/blop/pull/259">#259</a>).</p></li>
@@ -961,15 +977,15 @@ devices (<a class="reference external" href="https://github.com/NSLS-II/blop/pul
 functions instead (<a class="reference external" href="https://github.com/NSLS-II/blop/pull/207">#207</a>).</p></li>
 </ul>
 </section>
-<section id="id103">
-<h3>Dependency Changes<a class="headerlink" href="#id103" title="Link to this heading">#</a></h3>
+<section id="id105">
+<h3>Dependency Changes<a class="headerlink" href="#id105" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Requires Ax Platform &gt;= 1.2.3 (<a class="reference external" href="https://github.com/NSLS-II/blop/pull/241">#241</a>).</p></li>
 <li><p>Requires BoTorch &gt;= 0.16.0 (<a class="reference external" href="https://github.com/NSLS-II/blop/pull/221">#221</a>).</p></li>
 </ul>
 </section>
-<section id="id106">
-<h3>Documentation<a class="headerlink" href="#id106" title="Link to this heading">#</a></h3>
+<section id="id108">
+<h3>Documentation<a class="headerlink" href="#id108" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>New how-to guide for using Tiled as a databroker (<a class="reference external" href="https://github.com/NSLS-II/blop/pull/215">#215</a>).</p></li>
 <li><p>New how-to guide for using ophyd and ophyd-async devices (<a class="reference external" href="https://github.com/NSLS-II/blop/pull/210">#210</a>).</p></li>
@@ -1009,8 +1025,8 @@ functions instead (<a class="reference external" href="https://github.com/NSLS-I
 </section>
 <section id="blop-v0-8-1-2025-11-06">
 <h2>blop v0.8.1 (2025-11-06)<a class="headerlink" href="#blop-v0-8-1-2025-11-06" title="Link to this heading">#</a></h2>
-<section id="id128">
-<h3>What’s Changed<a class="headerlink" href="#id128" title="Link to this heading">#</a></h3>
+<section id="id130">
+<h3>What’s Changed<a class="headerlink" href="#id130" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Pin networkx and tabulate (required by python-tsp) by <a class="reference external" href="https://github.com/thopkins32">&#64;thopkins32</a> in <a class="github reference external" href="https://github.com/NSLS-II/blop/pull/171">NSLS-II/blop#171</a></p></li>
 <li><p>Update blop conda-forge badge by <a class="reference external" href="https://github.com/thopkins32">&#64;thopkins32</a> in <a class="github reference external" href="https://github.com/NSLS-II/blop/pull/172">NSLS-II/blop#172</a></p></li>
@@ -1026,8 +1042,8 @@ functions instead (<a class="reference external" href="https://github.com/NSLS-I
 </section>
 <section id="blop-v0-8-0-2025-10-13">
 <h2>blop v0.8.0 (2025-10-13)<a class="headerlink" href="#blop-v0-8-0-2025-10-13" title="Link to this heading">#</a></h2>
-<section id="id137">
-<h3>What’s Changed<a class="headerlink" href="#id137" title="Link to this heading">#</a></h3>
+<section id="id139">
+<h3>What’s Changed<a class="headerlink" href="#id139" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>DOC: add citation information to <cite>README</cite> by <a class="reference external" href="https://github.com/mrakitin">&#64;mrakitin</a> in <a class="github reference external" href="https://github.com/NSLS-II/blop/pull/119">NSLS-II/blop#119</a></p></li>
 <li><p>Ax Adapters for Blop and Minimal Agent Interface by <a class="reference external" href="https://github.com/thopkins32">&#64;thopkins32</a> in <a class="github reference external" href="https://github.com/NSLS-II/blop/pull/126">NSLS-II/blop#126</a></p></li>
@@ -1057,8 +1073,8 @@ functions instead (<a class="reference external" href="https://github.com/NSLS-I
 </section>
 <section id="blop-v0-7-5-2025-06-18">
 <h2>blop v0.7.5 (2025-06-18)<a class="headerlink" href="#blop-v0-7-5-2025-06-18" title="Link to this heading">#</a></h2>
-<section id="id152">
-<h3>What’s Changed<a class="headerlink" href="#id152" title="Link to this heading">#</a></h3>
+<section id="id154">
+<h3>What’s Changed<a class="headerlink" href="#id154" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Remove ‘created’ from release types by <a class="reference external" href="https://github.com/jennmald">&#64;jennmald</a> in <a class="github reference external" href="https://github.com/NSLS-II/blop/pull/105">NSLS-II/blop#105</a></p></li>
 <li><p>Refactor DOFs to fix trust domain behavior by <a class="reference external" href="https://github.com/thomaswmorris">&#64;thomaswmorris</a> in <a class="github reference external" href="https://github.com/NSLS-II/blop/pull/97">NSLS-II/blop#97</a></p></li>
@@ -1069,8 +1085,8 @@ functions instead (<a class="reference external" href="https://github.com/NSLS-I
 <li><p>Ax integrations with the Bluesky ecosystem by <a class="reference external" href="https://github.com/thopkins32">&#64;thopkins32</a> in <a class="github reference external" href="https://github.com/NSLS-II/blop/pull/112">NSLS-II/blop#112</a></p></li>
 </ul>
 </section>
-<section id="id158">
-<h3>New Contributors<a class="headerlink" href="#id158" title="Link to this heading">#</a></h3>
+<section id="id160">
+<h3>New Contributors<a class="headerlink" href="#id160" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><a class="reference external" href="https://github.com/whs92">&#64;whs92</a> made their first contribution in <a class="github reference external" href="https://github.com/NSLS-II/blop/pull/107">NSLS-II/blop#107</a></p></li>
 </ul>
@@ -1086,8 +1102,8 @@ functions instead (<a class="reference external" href="https://github.com/NSLS-I
 </section>
 <section id="blop-v0-7-3-2025-03-04">
 <h2>blop v0.7.3 (2025-03-04)<a class="headerlink" href="#blop-v0-7-3-2025-03-04" title="Link to this heading">#</a></h2>
-<section id="id160">
-<h3>What’s Changed<a class="headerlink" href="#id160" title="Link to this heading">#</a></h3>
+<section id="id162">
+<h3>What’s Changed<a class="headerlink" href="#id162" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Fix documentation CI error by <a class="reference external" href="https://github.com/jennmald">&#64;jennmald</a> in <a class="github reference external" href="https://github.com/NSLS-II/blop/pull/84">NSLS-II/blop#84</a></p></li>
 <li><p>Fix fitness and constraint plots by <a class="reference external" href="https://github.com/jennmald">&#64;jennmald</a> in <a class="github reference external" href="https://github.com/NSLS-II/blop/pull/80">NSLS-II/blop#80</a></p></li>
@@ -1098,8 +1114,8 @@ functions instead (<a class="reference external" href="https://github.com/NSLS-I
 <li><p>Add XRT demo to blop tutorials by <a class="reference external" href="https://github.com/jennmald">&#64;jennmald</a> in <a class="github reference external" href="https://github.com/NSLS-II/blop/pull/102">NSLS-II/blop#102</a></p></li>
 </ul>
 </section>
-<section id="id167">
-<h3>New Contributors<a class="headerlink" href="#id167" title="Link to this heading">#</a></h3>
+<section id="id169">
+<h3>New Contributors<a class="headerlink" href="#id169" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><a class="reference external" href="https://github.com/jennmald">&#64;jennmald</a> made their first contribution in <a class="github reference external" href="https://github.com/NSLS-II/blop/pull/84">NSLS-II/blop#84</a></p></li>
 <li><p><a class="reference external" href="https://github.com/maffettone">&#64;maffettone</a> made their first contribution in <a class="github reference external" href="https://github.com/NSLS-II/blop/pull/86">NSLS-II/blop#86</a></p></li>
@@ -1246,43 +1262,43 @@ functions instead (<a class="reference external" href="https://github.com/NSLS-I
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#v1-0-1-2026-11-07">v1.0.1 (2026-11-07)</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id10">Breaking Changes</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id13">Features</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id15">Bug Fixes</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id12">Breaking Changes</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id15">Features</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id17">Bug Fixes</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#v1-0-0-2026-10-26">v1.0.0 (2026-10-26)</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id19">Breaking Changes</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id21">Breaking Changes</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blop-v1-2-0-2026-10-23">blop v1.2.0 (2026-10-23)</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id20">Features</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id25">Breaking Changes</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id22">Features</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id27">Breaking Changes</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#compatibility-notes">Compatibility Notes</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id29">Bug Fixes</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id31">Bug Fixes</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#dependency-changes">Dependency Changes</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blop-v1-1-0-2026-08-26">blop v1.1.0 (2026-08-26)</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id33">Features</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id42">Compatibility Notes</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id45">Bug Fixes</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id35">Features</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id44">Compatibility Notes</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id47">Bug Fixes</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#documentation-and-development">Documentation and Development</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blop-v1-0-0-2026-07-16">blop v1.0.0 (2026-07-16)</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id53">Features</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id61">Breaking Changes</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id64">Bug Fixes</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id70">Dependency Changes</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id55">Features</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id63">Breaking Changes</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id66">Bug Fixes</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id72">Dependency Changes</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#documentation">Documentation</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blop-v1-0-0b1-2026-04-17">blop v1.0.0b1 (2026-04-17)</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id83">Features</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id97">Breaking Changes</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id103">Dependency Changes</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id106">Documentation</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id85">Features</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id99">Breaking Changes</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id105">Dependency Changes</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id108">Documentation</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blop-v0-9-0-2025-12-08">blop v0.9.0 (2025-12-08)</a><ul class="nav section-nav flex-column">
@@ -1290,23 +1306,23 @@ functions instead (<a class="reference external" href="https://github.com/NSLS-I
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blop-v0-8-1-2025-11-06">blop v0.8.1 (2025-11-06)</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id128">What’s Changed</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id130">What’s Changed</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blop-v0-8-0-2025-10-13">blop v0.8.0 (2025-10-13)</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id137">What’s Changed</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id139">What’s Changed</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#new-contributors">New Contributors</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blop-v0-7-5-2025-06-18">blop v0.7.5 (2025-06-18)</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id152">What’s Changed</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id158">New Contributors</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id154">What’s Changed</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id160">New Contributors</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blop-v0-7-4-2025-03-04">blop v0.7.4 (2025-03-04)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blop-v0-7-3-2025-03-04">blop v0.7.3 (2025-03-04)</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id160">What’s Changed</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id167">New Contributors</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id162">What’s Changed</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id169">New Contributors</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blop-v0-7-2-2025-01-31">blop v0.7.2 (2025-01-31)</a></li>

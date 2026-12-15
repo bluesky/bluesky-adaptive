@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>bluesky_adaptive.protocols &#8212; Bluesky Adaptive 1.0.2.dev35 documentation</title>
+    <title>bluesky_adaptive.protocols &#8212; Bluesky Adaptive 1.0.2.dev36 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=d98a6c91"></script>
+    <script src="../../_static/documentation_options.js?v=ee72e6fb"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -420,7 +420,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2.dev35" />
+  <meta name="docsearch:version" content="1.0.2.dev36" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -852,6 +852,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">bluesky.protocols</span><span class="w"> </span><span class="kn">import</span> <span class="n">EventCollectable</span><span class="p">,</span> <span class="n">EventPageCollectable</span><span class="p">,</span> <span class="n">Flyable</span><span class="p">,</span> <span class="n">HasName</span><span class="p">,</span> <span class="n">Movable</span><span class="p">,</span> <span class="n">Readable</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">bluesky.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">MsgGenerator</span><span class="p">,</span> <span class="n">plan</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">event_model</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataKey</span>
 
 
 <div class="viewcode-block" id="MovableHasName">
@@ -994,6 +995,67 @@ window.runMermaid = runMermaid;</script>
 <span class="w">        </span><span class="sd">"""Write the object's state to persistent storage."""</span>
         <span class="o">...</span></div>
 </div>
+
+
+
+<div class="viewcode-block" id="ReportsPoints">
+<a class="viewcode-back" href="../../reference/protocols.html#bluesky_adaptive.protocols.ReportsPoints">[docs]</a>
+<span class="nd">@runtime_checkable</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ReportsPoints</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""An optimizer that reports evaluated points as structured parameters and outcomes."""</span>
+
+<div class="viewcode-block" id="ReportsPoints.describe_points">
+<a class="viewcode-back" href="../../reference/protocols.html#bluesky_adaptive.protocols.ReportsPoints.describe_points">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">describe_points</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">DataKey</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Describe every parameter and outcome field that :meth:`report_points` reports.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        dict[str, DataKey]</span>
+<span class="sd">            The data key of each field, keyed by field name.</span>
+<span class="sd">        """</span>
+        <span class="o">...</span></div>
+
+
+<div class="viewcode-block" id="ReportsPoints.report_points">
+<a class="viewcode-back" href="../../reference/protocols.html#bluesky_adaptive.protocols.ReportsPoints.report_points">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">report_points</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">suggestions</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span> <span class="n">outcomes</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">]</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Report the parameters and outcomes of evaluated points, whether or not they have been ingested.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        suggestions : Sequence[Mapping]</span>
+<span class="sd">            The evaluated suggestions, each with an ``"_id"``.</span>
+<span class="sd">        outcomes : Sequence[Mapping]</span>
+<span class="sd">            Their outcomes, matched to the suggestions by ``"_id"``.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        Sequence[tuple[Any, Mapping, Mapping]]</span>
+<span class="sd">            For each suggestion, in order, a tuple of:</span>
+<span class="sd">              - the ``"_id"``</span>
+<span class="sd">              - its parameters</span>
+<span class="sd">              - its outcomes</span>
+<span class="sd">        """</span>
+        <span class="o">...</span></div>
+</div>
+
+
+
+<div class="viewcode-block" id="HasMetadata">
+<a class="viewcode-back" href="../../reference/protocols.html#bluesky_adaptive.protocols.HasMetadata">[docs]</a>
+<span class="nd">@runtime_checkable</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">HasMetadata</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""An optimizer with metadata to record in the start document of its optimization runs."""</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">metadata</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""JSON-serializable metadata, read when each optimization run starts."""</span>
+        <span class="o">...</span></div>
 
 
 
