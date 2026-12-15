@@ -328,8 +328,7 @@ class QueueserverOptimizationRunner:
         No further plans are submitted, and the in-flight evaluation is not interrupted. After that evaluation
         returns and is ingested, the future returned by :meth:`run` or :meth:`submit_suggestions` resolves (and
         :meth:`run_async` or :meth:`submit_suggestions_async` returns) with a partial :class:`OptimizationResult`,
-        or with the evaluation's exception. A loop that is still starting or whose optimizer is suggesting submits
-        no further plan and ends; the suggestions it gets are registered as failed on a
+        or with the evaluation's exception. Suggestions not yet submitted are marked failed on a
         :class:`~bluesky_adaptive.protocols.TrialFaultAware` optimizer. Plans already in the queue are not removed.
         Evaluation functions should bound their waits so that a stop takes effect. This method only sets a flag, so
         it can be called from any thread.
@@ -360,11 +359,7 @@ class QueueserverOptimizationRunner:
     async def _run(
         self, start: Callable[[], Awaitable[str | None]], started: Future[None] | None = None
     ) -> OptimizationResult:
-        """
-        Claim the runner, submit the first plan with ``start``, and run the loop, releasing the runner at the end.
-
-        ``start`` returns the first plan's queue item UID, or ``None`` if :meth:`stop` ended the loop before it.
-        """
+        """Claim the runner, run the loop from the plan ``start`` submits (``None`` if stopped first), and release it."""
         self._claim()
         # A rejected second call must not reset the active loop's state, or discard a stop() meant for it.
         self._state = None
@@ -393,11 +388,7 @@ class QueueserverOptimizationRunner:
             self._running = False
 
     async def _start_run(self, iterations: int, num_points: int, checkpoint_interval: int | None) -> str | None:
-        """
-        Check the environment and submit the first plan of a run.
-
-        Returns the plan's queue item UID, or ``None`` if :meth:`stop` was called before it was submitted.
-        """
+        """Check the environment and submit the first plan, returning its queue item UID, or ``None`` if stopped."""
         await asyncio.to_thread(self._client.check_environment)
         self._state = _OptimizationState(
             max_iterations=iterations, num_points=num_points, checkpoint_interval=checkpoint_interval
@@ -412,12 +403,7 @@ class QueueserverOptimizationRunner:
         return await self._submit_next_iteration()
 
     async def _submit_next_iteration(self) -> str | None:
-        """
-        Get the next iteration's suggestions and submit their plan.
-
-        Returns the plan's queue item UID, or ``None`` if :meth:`stop` was called while the optimizer suggested, in
-        which case the suggestions are registered as failed instead of submitted.
-        """
+        """Suggest and submit the next plan, returning its queue item UID, or ``None`` if stopped while suggesting."""
         if self._state is None:
             raise RuntimeError("_submit_next_iteration() called before run()")
         self._state.current_iteration += 1
