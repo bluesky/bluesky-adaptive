@@ -29,7 +29,9 @@ Breaking Changes
   ``optimization_stream``. The optimization run's start document records the RunEngine run's UID as
   ``start["bluesky-adaptive"]["acquisition_run_uid"]``. The RunEngine run holds only the acquired data, and its start
   document records only ``plan_name`` and ``run_key``, so that a search for the ``optimization_uid`` finds only the
-  optimization run.
+  optimization run. The optimization run stops after the RunEngine run closes, so a callback that raises on its stop
+  document does not fail a RunEngine run that acquired every point; the exception is raised afterwards, as in
+  ``optimize``.
 * Optimization-run events name their bookkeeping fields ``adaptive_suggestion_id`` (a string),
   ``adaptive_iteration``, and ``adaptive_acquisition_uid`` instead of ``suggestion_ids``, ``iteration``, and
   ``acquisition_uid``. Acquisition UIDs that are not strings, including tuples and arrays, are stored as their
@@ -146,7 +148,17 @@ Bug Fixes
 * ``sample_suggestions`` validates its suggestions and outcomes, and ``acquire_baseline`` its outcomes, like
   ``optimize`` instead of ingesting mismatched outcomes.
 * ``sample_suggestions`` marks its suggestions failed on a ``TrialFaultAware`` optimizer when acquisition,
-  evaluation, or outcome validation fails, like ``optimize``.
+  evaluation, or outcome validation fails, like ``optimize``, and when a callback raises on its optimization run's
+  start document.
+* ``optimize``, ``optimize_in_run``, ``sample_suggestions``, and ``acquire_baseline`` call the evaluation function and
+  the optimizer's ``suggest`` and ``ingest`` in a worker thread, so that a slow call no longer blocks the RunEngine,
+  which can pause, stop, or abort the plan meanwhile. After a pause, the plan waits for the same call on resume.
+  ``RE.stop()`` and ``RE.abort()`` wait for the call to return before the plan ends: the optimization run records
+  the step of an interrupted ``ingest`` before its stop document, which has the interruption's exit status, and a
+  ``TrialFaultAware`` optimizer has the suggestions of an interrupted ``suggest`` marked failed. ``RE.halt()`` ends
+  the plan without waiting, and the call finishes in the background
+  (`#105 <https://github.com/bluesky/bluesky-adaptive/pull/105>`_,
+  `#141 <https://github.com/bluesky/bluesky-adaptive/pull/141>`_).
 * ``optimize`` records the step that meets the stopping criterion.
 * ``OptimizationLogger`` omits the Iterations line for runs whose start document has no ``iterations``, such as
   ``sample_suggestions`` runs, instead of showing "Until stopping criterion".

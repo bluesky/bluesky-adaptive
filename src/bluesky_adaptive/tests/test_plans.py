@@ -21,6 +21,7 @@ from bluesky_adaptive.plans import (
 )
 from bluesky_adaptive.protocols import (
     AcquisitionPlan,
+    CanRegisterSuggestions,
     EvaluationFunction,
     OptimizationProblem,
     Optimizer,
@@ -1807,6 +1808,172 @@ def test_optimize_interrupts_stop_the_optimization_run(exception, exit_status, r
     stop = documents[-1][1]
     assert (stop["exit_status"], stop["reason"]) == (exit_status, reason)
     optimizer.ingest.assert_not_called()
+
+
+class _PausingCall:
+    """Side effect that pauses the RunEngine, then returns once released."""
+
+    def __init__(self, RE, return_value=None):
+        self.RE = RE
+        self.return_value = return_value
+        self.release = Event()
+        self.returned = Event()
+
+    def __call__(self, *args):
+        self.RE.request_pause(defer=False)
+        assert self.release.wait(5), "the call was not released"
+        self.returned.set()
+        return self.return_value
+
+
+def _interrupt_during(RE, call, plan, interrupt):
+    """Run ``plan`` until ``call`` pauses it, interrupt it, and return whether ``call`` returned before that did."""
+    try:
+        with pytest.raises(RunEngineInterrupted):
+            RE(plan)
+        # Release the call once the RunEngine handles a wait_for message: the plan waiting for it again.
+        RE.msg_hook = lambda msg: call.release.set() if msg.command == "wait_for" else None
+        getattr(RE, interrupt)()
+        return call.returned.is_set()
+    finally:
+        call.release.set()
+
+
+class PointsReportingOptimizer(FaultAwareOptimizer, ReportsPoints): ...
+
+
+_INTERRUPTS = pytest.mark.parametrize(
+    ("interrupt", "exit_status", "reason"),
+    [("stop", "success", "Stop requested"), ("abort", "abort", "Aborted: RequestAbort")],
+    ids=["stop", "abort"],
+)
+
+
+@pytest.mark.parametrize("reports_points", [False, True], ids=["record", "record_points"])
+@_INTERRUPTS
+@pytest.mark.parametrize(
+    "run_plan",
+    [
+        lambda problem, callbacks: optimize(problem, iterations=2, callbacks=callbacks),
+        lambda problem, callbacks: optimize_in_run(problem, iterations=2, callbacks=callbacks),
+        lambda problem, callbacks: sample_suggestions(problem, [{"x1": 0.0, "_id": 0}], callbacks=callbacks),
+        lambda problem, callbacks: acquire_baseline(problem, {"x1": 0.0, "_id": 0}, callbacks=callbacks),
+    ],
+    ids=["optimize", "optimize_in_run", "sample_suggestions", "acquire_baseline"],
+)
+def test_interrupted_ingest_records_the_ingested_step(RE, run_plan, interrupt, exit_status, reason, reports_points):
+    optimizer = MagicMock(spec=PointsReportingOptimizer if reports_points else FaultAwareOptimizer)
+    optimizer.suggest.return_value = [{"x1": 0.0, "_id": 0}]
+    if reports_points:
+        optimizer.describe_points.return_value = tuple(
+            {name: {"source": "test", "dtype": "number", "shape": []}} for name in ("x1", "reported")
+        )
+        optimizer.report_points.side_effect = lambda suggestions, outcomes: [
+            (s["_id"], {"x1": s["x1"]}, {"reported": 2.0}) for s in suggestions
+        ]
+    ingest = _PausingCall(RE)
+    optimizer.ingest.side_effect = ingest
+    problem = OptimizationProblem(
+        optimizer=optimizer,
+        actuators=[MovableSignal("x1")],
+        sensors=[ReadableSignal("objective")],
+        evaluation_function=lambda uid, suggestions: [{"objective": 1.0, "_id": s["_id"]} for s in suggestions],
+        acquisition_plan=_test_acquisition_plan,
+    )
+    callback, documents = _collect_documents()
+
+    assert _interrupt_during(RE, ingest, run_plan(problem, [callback]), interrupt)
+
+    optimizer.ingest.assert_called_once()
+    optimizer.register_failures.assert_not_called()
+    assert [name for name, _ in documents] == ["start", "descriptor", "event", "stop"]
+    data = _events_by_stream(documents)["primary"][0]["data"]
+    assert data["adaptive_suggestion_id"] == "0"
+    assert data["reported" if reports_points else "objective"] == (2.0 if reports_points else 1.0)
+    assert (documents[-1][1]["exit_status"], documents[-1][1]["reason"]) == (exit_status, reason)
+
+
+@_INTERRUPTS
+@pytest.mark.parametrize("run_plan", [optimize, optimize_in_run])
+def test_interrupted_suggest_fails_the_suggested_trials(RE, run_plan, interrupt, exit_status, reason):
+    suggestions = [{"x1": 0.0, "_id": 0}]
+    optimizer = MagicMock(spec=FaultAwareOptimizer)
+    suggest = _PausingCall(RE, suggestions)
+    optimizer.suggest.side_effect = suggest
+    problem = OptimizationProblem(
+        optimizer=optimizer,
+        actuators=[MovableSignal("x1")],
+        sensors=[ReadableSignal("objective")],
+        evaluation_function=MagicMock(),
+        acquisition_plan=_test_acquisition_plan,
+    )
+    callback, documents = _collect_documents()
+
+    assert _interrupt_during(RE, suggest, run_plan(problem, iterations=2, callbacks=[callback]), interrupt)
+
+    optimizer.register_failures.assert_called_once_with(suggestions)
+    optimizer.ingest.assert_not_called()
+    assert [name for name, _ in documents] == ["start", "stop"]
+    assert (documents[-1][1]["exit_status"], documents[-1][1]["reason"]) == (exit_status, reason)
+
+
+def test_sample_suggestions_fails_registered_trials_when_its_run_cannot_start(RE):
+    class RegisteringOptimizer(FaultAwareOptimizer, CanRegisterSuggestions): ...
+
+    registered = [{"x1": 0.0, "_id": "t0"}]
+    optimizer = MagicMock(spec=RegisteringOptimizer)
+    optimizer.register_suggestions.return_value = registered
+    evaluation_function = MagicMock()
+    problem = OptimizationProblem(
+        optimizer=optimizer,
+        actuators=[MovableSignal("x1")],
+        sensors=[ReadableSignal("objective")],
+        evaluation_function=evaluation_function,
+        acquisition_plan=_test_acquisition_plan,
+    )
+
+    def fails_on_start(name, doc):
+        if name == "start":
+            raise ConnectionError("Tiled is down")
+
+    with pytest.raises(ConnectionError, match="Tiled is down"):
+        RE(sample_suggestions(problem, [{"x1": 0.0}], callbacks=[fails_on_start]))
+
+    optimizer.register_failures.assert_called_once_with(registered)
+    evaluation_function.assert_not_called()
+    optimizer.ingest.assert_not_called()
+
+
+@pytest.mark.parametrize("stopping", [False, True], ids=["iterations", "stopping_criterion"])
+@pytest.mark.parametrize("run_plan", [optimize, optimize_in_run])
+def test_callback_failing_on_the_optimization_stop_keeps_acquisitions_successful(RE, run_plan, stopping):
+    class StoppingOptimizer(Optimizer, SupportsStoppingCriteria): ...
+
+    optimizer = MagicMock(spec=StoppingOptimizer if stopping else Optimizer)
+    optimizer.suggest.side_effect = lambda n_points: [{"x1": 0.0, "_id": optimizer.suggest.call_count}]
+    if stopping:
+        optimizer.should_stop.side_effect = [(False, None), (True, "converged")]
+    problem = OptimizationProblem(
+        optimizer=optimizer,
+        actuators=[MovableSignal("x1")],
+        sensors=[ReadableSignal("objective")],
+        evaluation_function=lambda uid, suggestions: [{"objective": 0.0, "_id": s["_id"]} for s in suggestions],
+    )
+    callback, documents = _collect_documents()
+    run_engine_callback, run_engine_documents = _collect_documents()
+    RE.subscribe(run_engine_callback)
+
+    def fails_on_stop(name, doc):
+        if name == "stop":
+            raise ConnectionError("notifier down")
+
+    with pytest.raises(ConnectionError, match="notifier down"):
+        RE(run_plan(problem, iterations=5 if stopping else 2, callbacks=[fails_on_stop, callback]))
+
+    assert len(_events_by_stream(documents)["primary"]) == 2
+    assert documents[-1][1]["exit_status"] == "success"
+    run_engine_stops = [doc["exit_status"] for name, doc in run_engine_documents if name == "stop"]
+    assert run_engine_stops and set(run_engine_stops) == {"success"}
 
 
 def test_sample_suggestions_records_points(RE):

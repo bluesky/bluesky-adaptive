@@ -188,7 +188,10 @@ class Optimizer(Protocol):
     via Ax. Custom implementations are only needed for specialized optimization algorithms.
 
     The optimization plans and the Queue Server runner call ``suggest`` and ``ingest`` in a worker
-    thread, so they may block without stalling the RunEngine or the runner's event loop.
+    thread, so they may block without stalling the RunEngine or the runner's event loop. If the
+    RunEngine stops or aborts a plan during one of these calls, the plan waits for it to return, then
+    records an ingested step or marks suggested trials failed on a :class:`TrialFaultAware` optimizer.
+    After ``RE.halt()`` the call runs to completion in the background.
 
     See Also
     --------
@@ -266,8 +269,9 @@ class EvaluationFunction(Protocol[_TUid_contra]):
     -----
     The evaluation function is called in a worker thread after data acquisition
     to compute outcomes, with the uid and suggestions passed positionally, so its
-    parameters may have any names. Give blocking data access a timeout: a callback that
-    has already started can continue running after the RunEngine aborts a plan.
+    parameters may have any names. Give blocking data access a timeout: ``RE.stop()`` and
+    ``RE.abort()`` wait for a call that has already started to return, and after ``RE.halt()`` it
+    keeps running in the background.
     It uses the uid returned by the acquisition plan to retrieve or identify
     the relevant data and associate each acquired row with a suggestion by its
     ``"_id"``. The uid type is evaluator-defined; it may be a Bluesky run UID,
