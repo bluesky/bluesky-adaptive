@@ -12,7 +12,6 @@ from bluesky_adaptive.ax.dof import ChoiceDOF, DOFConstraint, RangeDOF
 from bluesky_adaptive.ax.objective import Objective, ScalarizedObjective
 from bluesky_adaptive.ax.optimizer import AxOptimizer
 from bluesky_adaptive.callbacks.logger import OptimizationLogger
-from bluesky_adaptive.plans import optimize_in_run
 from bluesky_adaptive.protocols import AcquisitionPlan, EvaluationFunction
 
 from ..conftest import MovableSignal, ReadableSignal
@@ -448,7 +447,7 @@ def test_agent_optimization_runs_share_optimization_uid(agent):
     RE(agent.acquire_baseline({"x1": 1.0}))
     RE(agent.optimize(1))
     RE(agent.sample_suggestions([{"x1": 2.0}]))
-    RE(optimize_in_run(agent.to_optimization_problem(), callbacks=agent.callbacks))
+    RE(agent.optimize_in_run())
 
     starts = [doc for name, doc in agent_documents if name == "start"]
     assert [doc["plan_name"] for doc in starts] == ["acquire_baseline", "optimize", "sample_suggestions", "optimize_in_run"]
