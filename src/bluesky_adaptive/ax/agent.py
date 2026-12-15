@@ -13,7 +13,7 @@ from bluesky.utils import MsgGenerator
 
 from .._agent import _BaseAgent
 from ..plan_stubs import navigate_to_best
-from ..plans import acquire_baseline, optimize, sample_suggestions
+from ..plans import acquire_baseline, optimize, optimize_in_run, sample_suggestions
 from ..protocols import (
     AcquisitionPlan,
     Actuator,
@@ -462,6 +462,49 @@ class Agent(_AxAgentMixin, _BaseAgent, Generic[TUid]):
         For complete examples, see :doc:`/tutorials/simple-experiment`.
         """
         yield from optimize(
+            self.to_optimization_problem(),
+            iterations=iterations,
+            n_points=n_points,
+            callbacks=self._callbacks,
+            metadata=self._metadata,
+            acquisition_plan_kwargs=acquisition_plan_kwargs,
+        )
+
+    def optimize_in_run(
+        self, iterations: int = 1, n_points: int = 1, *, acquisition_plan_kwargs: Mapping[str, Any] | None = None
+    ) -> MsgGenerator[None]:
+        """
+        Run the optimization loop with every acquisition inside one Bluesky run.
+
+        .. warning::
+
+            This method is **experimental**, like :func:`bluesky_adaptive.plans.optimize_in_run`. Its API is not
+            yet stable and may change in future releases without a deprecation period.
+
+        Like :meth:`optimize`, it sends the optimization run to the callbacks registered with :meth:`subscribe` and
+        records :attr:`metadata` in its start document. The agent's acquisition plan must not open runs of its own;
+        without one, :func:`bluesky_adaptive.plan_stubs.list_scan_in_run` acquires the points.
+
+        Parameters
+        ----------
+        iterations : int, optional
+            The number of optimization iterations to run. Default is 1.
+        n_points : int, optional
+            The number of points to evaluate per iteration. Default is 1.
+        acquisition_plan_kwargs : Mapping[str, Any] | None, optional
+            Keyword arguments passed to the acquisition plan on every acquisition of this call.
+
+        Yields
+        ------
+        Msg
+            Bluesky messages for the run engine.
+
+        See Also
+        --------
+        bluesky_adaptive.plans.optimize_in_run : The underlying Bluesky plan.
+        optimize : Run each acquisition in its own run.
+        """
+        yield from optimize_in_run(
             self.to_optimization_problem(),
             iterations=iterations,
             n_points=n_points,

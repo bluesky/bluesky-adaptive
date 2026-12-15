@@ -29,7 +29,8 @@ Breaking Changes
   ``optimization_stream``. The optimization run's start document records the RunEngine run's UID as
   ``start["bluesky-adaptive"]["acquisition_run_uid"]``. The RunEngine run holds only the acquired data, and its start
   document records only ``plan_name`` and ``run_key``, so that a search for the ``optimization_uid`` finds only the
-  optimization run.
+  optimization run. Use the new ``Agent.optimize_in_run`` to send it to the callbacks registered with the agent's
+  ``subscribe``.
 * Optimization-run events name their bookkeeping fields ``adaptive_suggestion_id`` (a string),
   ``adaptive_iteration``, and ``adaptive_acquisition_uid`` instead of ``suggestion_ids``, ``iteration``, and
   ``acquisition_uid``. Acquisition UIDs that are not strings, including tuples and arrays, are stored as their
@@ -69,6 +70,9 @@ Breaking Changes
 
 Features
 ........
+* ``Agent.optimize_in_run`` runs the experimental ``optimize_in_run`` plan with the callbacks registered with
+  ``subscribe`` and the agent's ``metadata``, like ``Agent.optimize``
+  (`#163 <https://github.com/bluesky/bluesky-adaptive/issues/163>`_).
 * The start document of an optimization run records the ``metadata`` of an optimizer that implements the new
   ``bluesky_adaptive.protocols.HasMetadata`` under ``start["bluesky-adaptive"]["optimizer_metadata"]``.
   ``AxOptimizer`` reports its ``objective`` and ``outcome_constraints`` (including multi-objective thresholds) as Ax
