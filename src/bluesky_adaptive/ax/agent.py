@@ -474,35 +474,18 @@ class Agent(_AxAgentMixin, _BaseAgent, Generic[TUid]):
         self, iterations: int = 1, n_points: int = 1, *, acquisition_plan_kwargs: Mapping[str, Any] | None = None
     ) -> MsgGenerator[None]:
         """
-        Run the optimization loop with every acquisition inside one Bluesky run.
+        Run :func:`bluesky_adaptive.plans.optimize_in_run` with the agent's callbacks and metadata (experimental).
 
-        .. warning::
-
-            This method is **experimental**, like :func:`bluesky_adaptive.plans.optimize_in_run`. Its API is not
-            yet stable and may change in future releases without a deprecation period.
-
-        Like :meth:`optimize`, it sends the optimization run to the callbacks registered with :meth:`subscribe` and
-        records :attr:`metadata` in its start document. The agent's acquisition plan must not open runs of its own;
-        without one, :func:`bluesky_adaptive.plan_stubs.list_scan_in_run` acquires the points.
+        The acquisition plan must not open runs; without one, ``list_scan_in_run`` acquires the points.
 
         Parameters
         ----------
         iterations : int, optional
-            The number of optimization iterations to run. Default is 1.
+            The number of iterations. Default is 1.
         n_points : int, optional
-            The number of points to evaluate per iteration. Default is 1.
+            The number of points per iteration. Default is 1.
         acquisition_plan_kwargs : Mapping[str, Any] | None, optional
-            Keyword arguments passed to the acquisition plan on every acquisition of this call.
-
-        Yields
-        ------
-        Msg
-            Bluesky messages for the run engine.
-
-        See Also
-        --------
-        bluesky_adaptive.plans.optimize_in_run : The underlying Bluesky plan.
-        optimize : Run each acquisition in its own run.
+            Keyword arguments for every acquisition of this call.
         """
         yield from optimize_in_run(
             self.to_optimization_problem(),
