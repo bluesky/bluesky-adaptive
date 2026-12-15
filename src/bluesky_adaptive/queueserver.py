@@ -328,9 +328,11 @@ class QueueserverOptimizationRunner:
         No further plans are submitted, and the in-flight evaluation is not interrupted. After that evaluation
         returns and is ingested, the future returned by :meth:`run` or :meth:`submit_suggestions` resolves (and
         :meth:`run_async` or :meth:`submit_suggestions_async` returns) with a partial :class:`OptimizationResult`,
-        or with the evaluation's exception. Plans already in the queue are not removed. Evaluation functions should
-        bound their waits so that a stop takes effect. This method only sets a flag, so it can be called from any
-        thread.
+        or with the evaluation's exception. A loop that is still starting or whose optimizer is suggesting submits
+        no further plan and ends; the suggestions it gets are registered as failed on a
+        :class:`~bluesky_adaptive.protocols.TrialFaultAware` optimizer. Plans already in the queue are not removed.
+        Evaluation functions should bound their waits so that a stop takes effect. This method only sets a flag, so
+        it can be called from any thread.
         """
         self._continuous = False
         logger.info("Optimization will stop after the in-flight acquisition is evaluated")
@@ -341,7 +343,7 @@ class QueueserverOptimizationRunner:
             raise RuntimeError("Optimization loop is already running.")
         self._running = True
 
-    def _run_in_background(self, start: Callable[[], Awaitable[str]]) -> Future[OptimizationResult]:
+    def _run_in_background(self, start: Callable[[], Awaitable[str | None]]) -> Future[OptimizationResult]:
         """Run a loop on the background event loop, raising here any error before its first plan is submitted."""
         started: Future[None] = Future()
         future = asyncio.run_coroutine_threadsafe(self._run(start, started), _get_background_loop())
@@ -355,42 +357,77 @@ class QueueserverOptimizationRunner:
             future.result()  # The run failed before submitting its first plan.
         return future
 
-    async def _run(self, start: Callable[[], Awaitable[str]], started: Future[None] | None = None) -> OptimizationResult:
-        """Claim the runner, submit the first plan with ``start``, and run the loop, releasing the runner at the end."""
+    async def _run(
+        self, start: Callable[[], Awaitable[str | None]], started: Future[None] | None = None
+    ) -> OptimizationResult:
+        """
+        Claim the runner, submit the first plan with ``start``, and run the loop, releasing the runner at the end.
+
+        ``start`` returns the first plan's queue item UID, or ``None`` if :meth:`stop` ended the loop before it.
+        """
         self._claim()
-        # A rejected second call must not reset the active loop's state.
+        # A rejected second call must not reset the active loop's state, or discard a stop() meant for it.
         self._state = None
         self._recorder = None
-        first_plan_submitted = False
+        self._continuous = True
+        loop_started = False
         try:
             item_uid = await start()
-            first_plan_submitted = True
+            loop_started = True
             if started is not None:
                 started.set_result(None)
             return await self._run_loop(item_uid)
         except BaseException as error:
-            # The running loop already handles failures after the first submission.
-            if not first_plan_submitted and isinstance(error, Exception) and self._state is not None:
-                await asyncio.to_thread(self._try_register_failures, self._state.current_suggestions)
-            if self._recorder is not None and self._state is not None:
-                self._recorder.stop_for(error, self._state.record_iteration, self._state.iteration_suggestions)
+            if loop_started and isinstance(error, Exception):
+                logger.exception("Unhandled exception in the optimization loop. Optimization has been stopped.")
+            try:
+                # Register failures before re-raising so a caller that observes the failure sees the trials failed.
+                if isinstance(error, Exception) and self._state is not None:
+                    await asyncio.to_thread(self._try_register_failures, self._state.current_suggestions)
+            finally:
+                # Even if cancelled while registering failures, stop the run with the error that ended the loop.
+                if self._recorder is not None and self._state is not None:
+                    self._recorder.stop_for(error, self._state.record_iteration, self._state.iteration_suggestions)
             raise
         finally:
             self._running = False
 
-    async def _start_run(self, iterations: int, num_points: int, checkpoint_interval: int | None) -> str:
-        """Check the environment and submit the first plan of a run, returning its queue item UID."""
+    async def _start_run(self, iterations: int, num_points: int, checkpoint_interval: int | None) -> str | None:
+        """
+        Check the environment and submit the first plan of a run.
+
+        Returns the plan's queue item UID, or ``None`` if :meth:`stop` was called before it was submitted.
+        """
         await asyncio.to_thread(self._client.check_environment)
         self._state = _OptimizationState(
             max_iterations=iterations, num_points=num_points, checkpoint_interval=checkpoint_interval
         )
-        self._continuous = True
         self._start_recording(
             "QueueserverOptimizationRunner.run",
             {"iterations": iterations, "n_points": num_points, "checkpoint_interval": checkpoint_interval},
         )
+        if not self._continuous:
+            logger.info("Optimization stopped before its first iteration")
+            return None
+        return await self._submit_next_iteration()
+
+    async def _submit_next_iteration(self) -> str | None:
+        """
+        Get the next iteration's suggestions and submit their plan.
+
+        Returns the plan's queue item UID, or ``None`` if :meth:`stop` was called while the optimizer suggested, in
+        which case the suggestions are registered as failed instead of submitted.
+        """
+        if self._state is None:
+            raise RuntimeError("_submit_next_iteration() called before run()")
         self._state.current_iteration += 1
-        suggestions = await asyncio.to_thread(self._problem.optimizer.suggest, num_points)
+        self._state.iteration_suggestions = []
+        suggestions = await asyncio.to_thread(self._problem.optimizer.suggest, self._state.num_points)
+        if not self._continuous:
+            self._state.current_iteration -= 1
+            logger.info(f"Optimization stopped after {self._state.current_iteration} iterations")
+            await asyncio.to_thread(self._try_register_failures, suggestions)
+            return None
         plan = self._build_plan(suggestions)
         logger.info(f"Submitting iteration {self._state.current_iteration}/{self._state.max_iterations}")
         return await asyncio.to_thread(self._client.submit_plan, plan)
@@ -450,21 +487,15 @@ class QueueserverOptimizationRunner:
             **(self._problem.acquisition_plan_kwargs or {}),
         )
 
-    async def _run_loop(self, item_uid: str) -> OptimizationResult:
-        """Evaluate, ingest, and resubmit until done, registering the in-flight suggestions as failed on error."""
+    async def _run_loop(self, item_uid: str | None) -> OptimizationResult:
+        """Evaluate, ingest, and resubmit until done, starting from the plan ``item_uid``, if any."""
         state = self._state
         recorder = self._recorder
         if state is None or recorder is None:
             raise RuntimeError("_run_loop() called before run() or submit_suggestions()")
-        try:
-            next_item_uid: str | None = item_uid
-            while next_item_uid is not None:
-                next_item_uid = await self._process_acquisition(next_item_uid)
-        except Exception:
-            logger.exception("Unhandled exception in the optimization loop. Optimization has been stopped.")
-            # Register failures before re-raising so a caller that observes the failure sees the trials failed.
-            await asyncio.to_thread(self._try_register_failures, state.current_suggestions)
-            raise
+        next_item_uid = item_uid
+        while next_item_uid is not None:
+            next_item_uid = await self._process_acquisition(next_item_uid)
         recorder.stop()
         return state.build_result()
 
@@ -512,9 +543,4 @@ class QueueserverOptimizationRunner:
             return None
 
         # Continue: start the next iteration, get its suggestions, and submit
-        self._state.current_iteration += 1
-        self._state.iteration_suggestions = []
-        suggestions = await asyncio.to_thread(self._problem.optimizer.suggest, self._state.num_points)
-        plan = self._build_plan(suggestions)
-        logger.info(f"Submitting iteration {self._state.current_iteration}/{self._state.max_iterations}")
-        return await asyncio.to_thread(self._client.submit_plan, plan)
+        return await self._submit_next_iteration()

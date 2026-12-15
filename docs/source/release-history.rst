@@ -150,6 +150,13 @@ Bug Fixes
   ``sample_suggestions`` runs, instead of showing "Until stopping criterion".
 * The Queue Server runner takes checkpoints at the same iterations as ``optimize``. With ``checkpoint_interval=n``
   it checkpointed one iteration early, after iterations n - 1, 2n - 1, and so on.
+* ``QueueserverOptimizationRunner.stop()`` called while ``run()`` or ``run_async()`` checks the queueserver
+  environment ends the run before it submits a plan. The stop was discarded, and every iteration ran, a regression
+  from v1.0.1.
+* ``QueueserverOptimizationRunner.stop()`` called while the optimizer suggests submits no further plan. The
+  suggestions are registered as failed on a ``TrialFaultAware`` optimizer instead of being submitted and evaluated.
+* The Queue Server runner sends the stop document of a failed loop, with the error that ended it, even when the loop
+  is cancelled while it registers the failed trials with the optimizer.
 * ``LatentKernel`` indexes its diagonal matrix with a tuple of index tensors instead of a list. PyTorch deprecates
   indexing with a list and warns that it will read it as a single tensor index, which raises or returns a different
   result.
