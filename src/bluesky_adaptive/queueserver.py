@@ -204,7 +204,8 @@ class QueueserverOptimizationRunner:
         Receive one optimization run per :meth:`run` or :meth:`submit_suggestions` call. Called on the event loop, so
         slow callbacks should buffer, for example with :class:`bluesky.callbacks.buffer.BufferingWrapper`.
     metadata : Mapping[str, Any] | None, optional
-        Extra start document metadata for those runs, such as ``tiled_access_tags``. Read when each loop starts.
+        Extra start document metadata for those runs, such as ``tiled_access_tags``. Read when each loop starts. Keys
+        the runner records take precedence; a ``"bluesky-adaptive"`` mapping is merged.
     """
 
     def __init__(
@@ -421,7 +422,7 @@ class QueueserverOptimizationRunner:
     def _start_recording(self, entry_point: str, run_metadata: Mapping[str, Any]) -> None:
         """Start this loop's optimization run."""
         problem = replace(self._problem, acquisition_plan=self._plan_name)
-        metadata = {**(self._metadata or {}), **collect_optimization_metadata(problem, entry_point), **run_metadata}
+        metadata = {**collect_optimization_metadata(problem, entry_point, self._metadata), **run_metadata}
         self._recorder = RunRecorder(callbacks=self._callbacks, metadata=metadata)
 
     def _try_register_failures(self, suggestions: Sequence[Mapping]) -> None:

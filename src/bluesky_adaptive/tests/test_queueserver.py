@@ -919,8 +919,8 @@ def test_runner_callback_error_fails_run_without_failing_ingested_trials():
 
 
 def test_runner_adds_caller_metadata_to_optimization_runs(mock_optimization_problem):
-    """Caller metadata is read when each loop starts, and the runner's own keys take precedence."""
-    metadata = {"tiled_access_tags": ["proposal-1"], "bluesky-adaptive": {"optimization_uid": "user"}}
+    """Caller metadata is read when each loop starts, merged under "bluesky-adaptive", and the runner's own keys win."""
+    metadata = {"tiled_access_tags": ["proposal-1"], "bluesky-adaptive": {"user_key": 1, "optimization_uid": "user"}}
     callback, documents = _collector()
 
     runner, mock_client, future = _start_runner(
@@ -933,3 +933,4 @@ def test_runner_adds_caller_metadata_to_optimization_runs(mock_optimization_prob
     starts = [doc for name, doc in documents if name == "start"]
     assert [d["bluesky-adaptive"]["optimization_uid"] for d in starts] == [mock_optimization_problem.optimization_uid] * 2
     assert [d["tiled_access_tags"] for d in starts] == [["proposal-1"], ["proposal-1", "proposal-2"]]
+    assert [d["bluesky-adaptive"]["user_key"] for d in starts] == [1, 1]
