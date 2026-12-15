@@ -113,7 +113,7 @@ def test_runner_run_submits_suggestions_to_queueserver():
     """Test run() gets suggestions from optimizer and submits plan to queueserver."""
     mock_client = MagicMock(spec=QueueserverClient)
     mock_optimization_problem = QueueserverOptimizationProblem(
-        optimizer=MagicMock(),
+        optimizer=MagicMock(spec=Optimizer),
         actuators=["motor1"],
         sensors=["det"],
         evaluation_function=MagicMock(),
@@ -155,7 +155,7 @@ def test_runner_run_passes_acquisition_plan_kwargs_to_bplan():
     """Test that acquisition_plan_kwargs are forwarded to the submitted BPlan."""
     mock_client = MagicMock(spec=QueueserverClient)
     mock_optimization_problem = QueueserverOptimizationProblem(
-        optimizer=MagicMock(),
+        optimizer=MagicMock(spec=Optimizer),
         actuators=["motor1"],
         sensors=["det"],
         evaluation_function=MagicMock(),
@@ -184,7 +184,7 @@ def test_runner_run_twice_fails():
 
     mock_client = MagicMock(spec=QueueserverClient)
     mock_optimization_problem = QueueserverOptimizationProblem(
-        optimizer=MagicMock(),
+        optimizer=MagicMock(spec=Optimizer),
         actuators=["motor1"],
         sensors=["det"],
         evaluation_function=MagicMock(side_effect=evaluate),

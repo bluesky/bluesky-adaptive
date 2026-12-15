@@ -1,3 +1,5 @@
+import logging
+
 import numpy as np
 import pytest
 from bluesky.utils import RequestAbort, RequestStop
@@ -42,6 +44,74 @@ def test_run_recorder_records_one_event_per_suggestion():
     ]
     stop = _first(documents, "stop")
     assert (stop["exit_status"], stop["num_events"]) == ("success", {"primary": 2})
+
+
+_DATA_KEYS = {name: {"source": "test", "dtype": "number", "shape": [], "limits": {}} for name in ("x", "y", "y_sem")}
+
+
+def test_run_recorder_records_points_with_the_set_data_keys():
+    callback, documents = _collector()
+    recorder = RunRecorder(callbacks=[callback], metadata={})
+    recorder.data_keys = _DATA_KEYS
+
+    recorder.record_points(
+        0, "acquisition-uid", [(1, {"x": 0.1}, {"y": 1.0, "y_sem": 0.1}), (2, {"x": 0.2}, {"y": 4.0, "y_sem": 0.2})]
+    )
+
+    descriptor = _first(documents, "descriptor")
+    assert {key: descriptor["data_keys"][key] for key in _DATA_KEYS} == _DATA_KEYS
+    assert descriptor["object_keys"] == {"parameters": ["x"], "outcomes": ["y", "y_sem"]}
+    assert [doc["data"] for name, doc in documents if name == "event"] == [
+        {
+            SUGGESTION_ID_FIELD: "1",
+            ITERATION_FIELD: 0,
+            ACQUISITION_UID_FIELD: "acquisition-uid",
+            "x": 0.1,
+            "y": 1.0,
+            "y_sem": 0.1,
+        },
+        {
+            SUGGESTION_ID_FIELD: "2",
+            ITERATION_FIELD: 0,
+            ACQUISITION_UID_FIELD: "acquisition-uid",
+            "x": 0.2,
+            "y": 4.0,
+            "y_sem": 0.2,
+        },
+    ]
+
+
+def test_run_recorder_warns_once_about_stored_fields_not_in_its_data_keys(caplog):
+    callback, documents = _collector()
+    recorder = RunRecorder(callbacks=[callback], metadata={})
+    recorder.data_keys = _DATA_KEYS
+
+    with caplog.at_level(logging.WARNING, logger="bluesky_adaptive._records"):
+        for point_id in (1, 2):
+            recorder.record_points(point_id, "acquisition-uid", [(point_id, {"x": 0.1}, {"y": 1.0, "y_sem": 0.1, "w": 3.0})])
+
+    undescribed_warnings = [r for r in caplog.records if r.levelno == logging.WARNING and "'w'" in r.getMessage()]
+    assert len(undescribed_warnings) == 1
+    assert all("w" not in doc["data"] for name, doc in documents if name == "event")
+
+
+def test_run_recorder_empty_points_send_nothing():
+    callback, documents = _collector()
+    recorder = RunRecorder(callbacks=[callback], metadata={})
+    recorder.data_keys = _DATA_KEYS
+
+    recorder.record_points(0, "acquisition-uid", [])
+
+    assert [name for name, _ in documents] == ["start"]
+
+
+def test_run_recorder_rejects_data_keys_with_the_reserved_prefix():
+    recorder = RunRecorder(callbacks=[], metadata={})
+
+    with pytest.raises(ValueError, match="adaptive_"):
+        recorder.data_keys = {"adaptive_y": _DATA_KEYS["y"]}
+
+    assert recorder.data_keys is None
 
 
 def test_run_recorder_empty_step_sends_nothing():

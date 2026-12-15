@@ -36,6 +36,7 @@ from .protocols import (
     CanRegisterSuggestions,
     DocumentCallback,
     QueueserverOptimizationProblem,
+    ReportsPoints,
     TrialFaultAware,
 )
 from .utils import _maybe_checkpoint, _validate_outcomes, _validate_suggestions, collect_optimization_metadata
@@ -484,13 +485,20 @@ class QueueserverOptimizationRunner:
         logger.info(f"Evaluated {len(outcomes)} outcomes")
 
         # Ingest into optimizer
-        await asyncio.to_thread(self._problem.optimizer.ingest, outcomes)
+        optimizer = self._problem.optimizer
+        await asyncio.to_thread(optimizer.ingest, outcomes)
 
         self._state.uids.append(item_uid)
         # Ingested suggestions are no longer in flight.
         self._state.current_suggestions = []
         # Recorded after ingesting, so that a failing callback cannot cost the optimizer an evaluated step.
-        self._recorder.record(self._state.record_iteration, item_uid, suggestions, outcomes)
+        if isinstance(optimizer, ReportsPoints):
+            if self._recorder.data_keys is None:
+                self._recorder.data_keys = await asyncio.to_thread(optimizer.describe_points)
+            points = await asyncio.to_thread(optimizer.report_points, suggestions, outcomes)
+            self._recorder.record_points(self._state.record_iteration, item_uid, points)
+        else:
+            self._recorder.record(self._state.record_iteration, item_uid, suggestions, outcomes)
         # Checkpoint optimizer, if applicable; _maybe_checkpoint takes the 0-based iteration, like optimize passes.
         await asyncio.to_thread(
             _maybe_checkpoint,
