@@ -78,7 +78,7 @@ class RunRecorder:
     ``"parameters"`` and the outcome fields under ``"outcomes"``.
 
     :meth:`record` infers the fields from the first recorded step. :meth:`record_points` records the points an
-    optimizer reported with the fields of :attr:`data_keys`.
+    optimizer reported with the parameter and outcome fields of :attr:`data_keys`.
 
     Every callback receives every later document even if another callback raises: the first exception
     is raised once the documents have reached all callbacks, and later ones are logged. If a callback
@@ -94,7 +94,7 @@ class RunRecorder:
     """
 
     def __init__(self, *, callbacks: Iterable[DocumentCallback], metadata: Mapping[str, Any]) -> None:
-        self._data_keys: dict[str, DataKey] | None = None
+        self._data_keys: tuple[dict[str, DataKey], dict[str, DataKey]] | None = None
         self._undescribed: set[str] = set()
 
         bundle = compose_run(metadata=copy.deepcopy(dict(metadata)))
@@ -132,19 +132,32 @@ class RunRecorder:
             raise first_error
 
     @property
-    def data_keys(self) -> dict[str, DataKey] | None:
-        """The data keys of the fields that :meth:`record_points` records, or ``None`` until they are set."""
+    def data_keys(self) -> tuple[dict[str, DataKey], dict[str, DataKey]] | None:
+        """
+        The parameter and outcome data keys that :meth:`record_points` records, or ``None`` until they are set.
+
+        Set them to the ``(parameters, outcomes)`` that ``ReportsPoints.describe_points`` returns.
+
+        Raises
+        ------
+        ValueError
+            On setting, if a field name starts with ``"adaptive_"`` or is both a parameter and an outcome.
+        """
         return self._data_keys
 
     @data_keys.setter
-    def data_keys(self, data_keys: Mapping[str, DataKey]) -> None:
-        reserved = sorted(key for key in data_keys if key.startswith(_RESERVED_PREFIX))
+    def data_keys(self, data_keys: tuple[Mapping[str, DataKey], Mapping[str, DataKey]]) -> None:
+        parameter_keys, outcome_keys = data_keys
+        reserved = sorted(key for key in (*parameter_keys, *outcome_keys) if key.startswith(_RESERVED_PREFIX))
         if reserved:
             raise ValueError(
                 f"Optimizer fields must not start with {_RESERVED_PREFIX!r}, which is reserved for record fields. "
                 f"Got {reserved!r}."
             )
-        self._data_keys = dict(data_keys)
+        shared = sorted(parameter_keys.keys() & outcome_keys.keys())
+        if shared:
+            raise ValueError(f"A parameter and an outcome field must not share a name. Got {shared!r}.")
+        self._data_keys = (dict(parameter_keys), dict(outcome_keys))
 
     def record(
         self, iteration: int, acquisition_uid: Any, suggestions: Sequence[Mapping], outcomes: Sequence[Mapping]
@@ -200,7 +213,9 @@ class RunRecorder:
         """
         Record the points an optimizer reported, one event per point, with the fields of :attr:`data_keys`.
 
-        A reported field that is not in :attr:`data_keys` is not recorded, with a warning the first time.
+        Parameter fields take their values from the reported parameters and outcome fields from the reported
+        outcomes. Every point is checked before any document is composed. A reported field that :attr:`data_keys`
+        does not describe in its group is not recorded, with a warning the first time.
 
         Parameters
         ----------
@@ -211,30 +226,52 @@ class RunRecorder:
             its ``repr``.
         points : Sequence[tuple[Any, Mapping, Mapping]]
             The ``(id, parameters, outcomes)`` of each point, as ``ReportsPoints.report_points`` returns them.
+
+        Raises
+        ------
+        ValueError
+            If a point does not report every field of :attr:`data_keys`. Nothing of the step is recorded.
         """
         # The loop sets data_keys from describe_points() before recording a run's first points.
-        data_keys = cast(dict[str, DataKey], self._data_keys)
+        parameter_keys, outcome_keys = cast(tuple[dict[str, DataKey], dict[str, DataKey]], self._data_keys)
+        for point_id, parameters, outcomes in points:
+            missing = sorted(parameter_keys.keys() - parameters.keys()) + sorted(outcome_keys.keys() - outcomes.keys())
+            if missing:
+                raise ValueError(
+                    f"Point {point_id!r} does not report the described fields {missing!r}. Every reported point must "
+                    "report every parameter and outcome field that describe_points() describes."
+                )
+
         rows: list[dict[str, Any]] = []
         for point_id, parameters, outcomes in points:
-            reported = {**parameters, **outcomes}
-            undescribed = sorted(reported.keys() - data_keys.keys() - self._undescribed)
-            if undescribed:
-                self._undescribed.update(undescribed)
+            undescribed = {
+                *(f"parameter {key!r}" for key in parameters.keys() - parameter_keys.keys()),
+                *(f"outcome {key!r}" for key in outcomes.keys() - outcome_keys.keys()),
+            }
+            new = sorted(undescribed - self._undescribed)
+            if new:
+                self._undescribed.update(new)
                 logger.warning(
-                    "The optimizer reported %r, which are not in this run's data keys, so this run does not record "
-                    "them. Declare them before a run's first step is ingested to record them.",
-                    undescribed,
+                    "The optimizer reported %s, which this run's data keys do not describe, so this run does not "
+                    "record them. Describe them before a run's first step is ingested to record them.",
+                    ", ".join(new),
                 )
-            values = {key: reported[key] for key in data_keys if key in reported}
-            rows.append({**_bookkeeping(point_id, iteration, acquisition_uid), **values})
+            rows.append(
+                {
+                    **_bookkeeping(point_id, iteration, acquisition_uid),
+                    **{key: _event_value(parameters[key]) for key in parameter_keys},
+                    **{key: _event_value(outcomes[key]) for key in outcome_keys},
+                }
+            )
         if not rows:
             return
 
         descriptor_keys = None
         if self._compose_event is None:
             descriptor_keys = {field: _infer_data_key(rows[0][field]) for field in _BOOKKEEPING_FIELDS}
-            descriptor_keys.update(data_keys)
-        self._send(rows, descriptor_keys, points[0][1].keys())
+            descriptor_keys.update(parameter_keys)
+            descriptor_keys.update(outcome_keys)
+        self._send(rows, descriptor_keys, parameter_keys.keys())
 
     def _send(
         self, rows: Sequence[dict[str, Any]], data_keys: dict[str, DataKey] | None, parameter_keys: Collection[str]

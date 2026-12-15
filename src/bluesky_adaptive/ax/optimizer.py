@@ -1,7 +1,8 @@
 """An optimizer protocol implementation for Ax."""
 
+import logging
 import math
-from collections.abc import Hashable, Mapping, Sequence
+from collections.abc import Hashable, Iterable, Mapping, Sequence
 from typing import Any, Literal
 
 from ax import ChoiceParameterConfig, Client, RangeParameterConfig, TOutcome, TParameterization
@@ -26,6 +27,8 @@ from ..protocols import (
     TrialFaultAware,
 )
 
+logger = logging.getLogger(__name__)
+
 _SOURCE = "ax"
 _SEM_SUFFIX = "_sem"
 _NUMERIC_DTYPES: dict[ParameterType, tuple[Literal["boolean", "integer", "number"], str]] = {
@@ -35,8 +38,29 @@ _NUMERIC_DTYPES: dict[ParameterType, tuple[Literal["boolean", "integer", "number
 }
 
 
-def _parameter_data_key(parameter: Parameter) -> DataKey:
-    """Return the data key of a parameter, with a range's bounds as control limits and a string choice's choices."""
+def _float_data_key() -> DataKey:
+    """Return the data key of a scalar float field."""
+    return DataKey(source=_SOURCE, dtype="number", shape=[], dtype_numpy="<f8")
+
+
+def _parameter_data_key(parameter: Parameter, *, can_be_inactive: bool) -> DataKey:
+    """
+    Return the data key of a parameter, with a range's bounds as control limits and a string choice's choices.
+
+    A parameter that can be inactive, a dependent of a hierarchical parameter, is a float field that is NaN in the
+    trials where it is inactive, as in Ax's summary.
+
+    Raises
+    ------
+    ValueError
+        If a string or boolean parameter can be inactive, since its missing value cannot be recorded.
+    """
+    if can_be_inactive and parameter.parameter_type in (ParameterType.STRING, ParameterType.BOOL):
+        raise ValueError(
+            f"Parameter {parameter.name!r} is a {parameter.parameter_type.name.lower()} dependent of a hierarchical "
+            "parameter, so it is inactive in some trials. Only numeric dependents can be recorded, as NaN when "
+            "inactive: a missing string or boolean value does not round-trip through Tiled."
+        )
     if parameter.parameter_type is ParameterType.STRING:
         data_key = DataKey(source=_SOURCE, dtype="string", shape=[])
         if isinstance(parameter, ChoiceParameter):
@@ -44,11 +68,28 @@ def _parameter_data_key(parameter: Parameter) -> DataKey:
             data_key["choices"] = choices
             data_key["dtype_numpy"] = f"<U{max(map(len, choices))}"
         return data_key
-    dtype, dtype_numpy = _NUMERIC_DTYPES[parameter.parameter_type]
-    data_key = DataKey(source=_SOURCE, dtype=dtype, shape=[], dtype_numpy=dtype_numpy)
+    if can_be_inactive:
+        data_key = _float_data_key()
+    else:
+        dtype, dtype_numpy = _NUMERIC_DTYPES[parameter.parameter_type]
+        data_key = DataKey(source=_SOURCE, dtype=dtype, shape=[], dtype_numpy=dtype_numpy)
     if isinstance(parameter, RangeParameter):
         data_key["limits"] = {"control": {"low": parameter.lower, "high": parameter.upper}}
     return data_key
+
+
+def _outcome_fields(metrics: Iterable[str]) -> dict[str, tuple[str, bool]]:
+    """
+    Return the outcome fields of the metrics: each field's metric, and whether it is that metric's standard error.
+
+    A metric ``m`` has the fields ``m``, its mean, and ``m_sem``, its standard error, unless a metric is named
+    ``m_sem``: that metric's mean then takes the field, as Ax keeps it as an ordinary metric.
+    """
+    metric_names = list(dict.fromkeys(metrics))
+    fields = {metric: (metric, False) for metric in metric_names}
+    for metric in metric_names:
+        fields.setdefault(f"{metric}{_SEM_SUFFIX}", (metric, True))
+    return fields
 
 
 class AxOptimizer(
@@ -173,43 +214,70 @@ class AxOptimizer(
         """The underlying Ax ``Client`` used for experiment management."""
         return self._client
 
-    def describe_points(self) -> dict[str, DataKey]:
+    def describe_points(self) -> tuple[dict[str, DataKey], dict[str, DataKey]]:
         """
-        Describe the fields that :meth:`report_points` reports: each parameter, and each metric's mean and standard error.
+        Describe the fields that :meth:`report_points` reports, as Ax's summary of the experiment shows them.
 
-        A metric ``m`` is reported as ``m``, its mean, and ``m_sem``, its standard error. Range parameters carry
-        their bounds as control limits, and string choice parameters their choices.
+        The parameter fields are the parameters of the search space. Range parameters carry their bounds as control
+        limits, and string choice parameters their choices. A dependent of a hierarchical parameter, inactive in
+        some trials, is a float field that is NaN where it is inactive.
+
+        The outcome fields are ``m``, the mean, and ``m_sem``, the standard error, of each metric ``m``. A metric
+        named like a parameter is not described, as the parameter takes its name. A parameter or a metric named
+        ``m_sem`` takes the field of ``m``'s standard error, which is then not described, with a warning.
 
         Returns
         -------
-        dict[str, DataKey]
-            The data key of each field.
+        tuple[dict[str, DataKey], dict[str, DataKey]]
+            The data keys of the parameter fields and of the outcome fields.
 
         Raises
         ------
         ValueError
-            If a metric's field has the name of another field, as for metrics named ``"y"`` and ``"y_sem"``.
+            If a string or boolean parameter is a dependent of a hierarchical parameter, since its missing value
+            cannot be recorded.
         """
         experiment = self._client._experiment
-        data_keys = {name: _parameter_data_key(parameter) for name, parameter in experiment.search_space.parameters.items()}
-        for metric in experiment.metrics:
-            for field in (metric, f"{metric}{_SEM_SUFFIX}"):
-                if field in data_keys:
-                    raise ValueError(
-                        f"Metric {metric!r} is reported as the field {field!r}, which is also the name of a parameter "
-                        "or of another metric's field."
-                    )
-                data_keys[field] = DataKey(source=_SOURCE, dtype="number", shape=[], dtype_numpy="<f8")
-        return data_keys
+        parameters = experiment.search_space.parameters
+        dependents = {
+            name
+            for parameter in parameters.values()
+            if parameter.is_hierarchical
+            for names in parameter.dependents.values()
+            for name in names
+        }
+        parameter_keys = {
+            name: _parameter_data_key(parameter, can_be_inactive=name in dependents)
+            for name, parameter in parameters.items()
+        }
+        metrics = [metric for metric in experiment.metrics if metric not in parameter_keys]
+        fields = _outcome_fields(metrics)
+        outcome_keys = {field: _float_data_key() for field in fields if field not in parameter_keys}
+        undescribed_sems = [
+            metric
+            for metric in metrics
+            if fields[sem := f"{metric}{_SEM_SUFFIX}"] != (metric, True) or sem in parameter_keys
+        ]
+        if undescribed_sems:
+            logger.warning(
+                "The standard errors of the metrics %r are not described, since a parameter or a metric has the name "
+                "of their %r field.",
+                undescribed_sems,
+                _SEM_SUFFIX,
+            )
+        return parameter_keys, outcome_keys
 
     def report_points(
         self, suggestions: Sequence[Mapping], outcomes: Sequence[Mapping]
     ) -> list[tuple[Hashable, dict[str, Any], dict[str, float]]]:
         """
-        Report points with each outcome parsed as Ax ingests it.
+        Report points with their parameters as Ax stores them and each outcome parsed as Ax ingests it.
 
-        The outcomes hold the mean ``m`` and standard error ``m_sem`` of each metric of the experiment and each
-        outcome, NaN for a metric that the outcome lacks or a standard error it does not give.
+        The parameters are those of the trial whose index is the point's ID, or of the baseline arm for the
+        ``"baseline"`` ID, or else the suggestion's own. Every parameter of the search space is reported, NaN where
+        it is inactive. The outcomes hold the mean ``m`` and standard error ``m_sem`` of each metric of the
+        experiment and each outcome, NaN for a metric that the outcome lacks or a standard error it does not give.
+        A metric named ``m_sem`` takes the field of ``m``'s standard error.
 
         Parameters
         ----------
@@ -228,23 +296,31 @@ class AxOptimizer(
         ax.exceptions.core.UserInputError
             If an outcome value is neither a number nor a ``(mean, sem)`` pair.
         """
-        metrics = self._client._experiment.metrics
+        experiment = self._client._experiment
         outcome_by_id = {outcome[ID_KEY]: outcome for outcome in outcomes}
         points: list[tuple[Hashable, dict[str, Any], dict[str, float]]] = []
         for suggestion in suggestions:
             point_id = suggestion[ID_KEY]
+            trial = experiment.trials.get(point_id)
+            stored: Mapping[str, Any]
+            if trial is not None and trial.arms:
+                stored = trial.arms[0].parameters
+            elif point_id == "baseline" and experiment.status_quo is not None:
+                stored = experiment.status_quo.parameters
+            else:
+                stored = suggestion
+            parameters = {name: stored.get(name, math.nan) for name in experiment.search_space.parameters}
+
             outcome = {key: value for key, value in outcome_by_id[point_id].items() if key != ID_KEY}
-            reported = {
-                field: math.nan
-                for metric in dict.fromkeys([*metrics, *outcome])
-                for field in (metric, f"{metric}{_SEM_SUFFIX}")
-            }
+            fields = _outcome_fields([*experiment.metrics, *outcome])
+            reported = dict.fromkeys(fields, math.nan)
             for metric, value in outcome.items():
                 mean, sem = _validate_and_extract_single_metric_data(value)
                 reported[metric] = mean
-                if sem is not None:
-                    reported[f"{metric}{_SEM_SUFFIX}"] = sem
-            points.append((point_id, {key: value for key, value in suggestion.items() if key != ID_KEY}, reported))
+                sem_field = f"{metric}{_SEM_SUFFIX}"
+                if sem is not None and fields[sem_field] == (metric, True):
+                    reported[sem_field] = sem
+            points.append((point_id, parameters, reported))
         return points
 
     @property
