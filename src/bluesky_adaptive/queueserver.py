@@ -205,7 +205,7 @@ class QueueserverOptimizationRunner:
         slow callbacks should buffer, for example with :class:`bluesky.callbacks.buffer.BufferingWrapper`.
     metadata : Mapping[str, Any] | None, optional
         Extra start document metadata for those runs, such as ``tiled_access_tags``. Read when each loop starts. Keys
-        the runner records take precedence; a ``"bluesky-adaptive"`` mapping is merged into the runner's.
+        the runner records take precedence; a ``"bluesky-adaptive"`` mapping is merged.
     """
 
     def __init__(

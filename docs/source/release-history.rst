@@ -120,15 +120,13 @@ Features
   on a shared background event loop; cancelling that future cancels the loop. Interpreter exit now waits for an
   in-flight evaluation to return (`#98 <https://github.com/bluesky/bluesky-adaptive/issues/98>`_).
 * ``optimize``, ``optimize_in_run``, ``sample_suggestions``, and ``acquire_baseline`` accept ``metadata`` for the
-  optimization run's start document, such as ``tiled_access_tags``. Keys the plan records take precedence, except
-  that a ``"bluesky-adaptive"`` mapping in ``metadata`` is merged into the plan's, whose own keys win. ``Agent`` and
-  ``Scipy`` accept it and expose it as ``agent.metadata``.
+  optimization run's start document, such as ``tiled_access_tags``; a ``"bluesky-adaptive"`` mapping in it is merged,
+  with the plan's keys winning. ``Agent`` and ``Scipy`` accept it and expose it as ``agent.metadata``.
 * ``QueueserverOptimizationRunner`` accepts ``callbacks`` and ``metadata``. Each ``run()`` or
   ``submit_suggestions()`` loop, and its ``_async`` version, sends one optimization run to the callbacks. Its start
-  document records the problem like ``optimize`` runs, plus ``metadata``, merged the same way. Each evaluated point is
-  one event whose ``adaptive_acquisition_uid`` is its queue item UID. Like ``RunEngine`` callbacks, they are called on
-  the runner's event loop, so slow callbacks should buffer, for example with
-  ``bluesky.callbacks.buffer.BufferingWrapper``.
+  document records the problem like ``optimize`` runs, plus ``metadata``. Each evaluated point is one event whose
+  ``adaptive_acquisition_uid`` is its queue item UID. Like ``RunEngine`` callbacks, they are called on the runner's
+  event loop, so slow callbacks should buffer, for example with ``bluesky.callbacks.buffer.BufferingWrapper``.
   ``QueueserverAgent`` passes its ``metadata`` and the callbacks registered with ``subscribe``, which include an
   ``OptimizationLogger`` by default. Like ``Agent``, it generates an ``optimization_uid``, exposes it, and accepts
   it.

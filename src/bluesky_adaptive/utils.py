@@ -211,22 +211,10 @@ def collect_optimization_metadata(
     entry_point: str,
     user_metadata: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Collect the start document metadata of an optimization run started by ``entry_point``.
+    """
+    Collect the start document metadata of an optimization run started by ``entry_point``.
 
-    Parameters
-    ----------
-    optimization_problem : OptimizationProblem | QueueserverOptimizationProblem
-        The problem the run optimizes.
-    entry_point : str
-        The name of the plan or method that starts the run.
-    user_metadata : Mapping[str, Any] | None, optional
-        Extra start document metadata supplied by the user. The collected keys take precedence, except that
-        the user's ``"bluesky-adaptive"`` mapping is merged into the collected one rather than replaced.
-
-    Returns
-    -------
-    dict[str, Any]
-        The start document metadata.
+    The collected keys take precedence over ``user_metadata``, whose ``"bluesky-adaptive"`` mapping is merged.
     """
     user_metadata = user_metadata or {}
     evaluation_function_name = _callable_name(optimization_problem.evaluation_function)
