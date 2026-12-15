@@ -134,23 +134,16 @@ class Checkpointable(Protocol):
 
 @runtime_checkable
 class ReportsPoints(Protocol):
-    """
-    An optimizer that reports evaluated points as structured parameters and outcomes.
-
-    Every point that :meth:`report_points` reports must report every parameter field and every outcome field that
-    :meth:`describe_points` describes. A recorded optimization run fails on a point that misses one, before the
-    step is recorded. Fields that :meth:`describe_points` does not describe are not recorded.
-    """
+    """An optimizer that describes and reports evaluated points; every reported point has every described field."""
 
     def describe_points(self) -> tuple[dict[str, DataKey], dict[str, DataKey]]:
         """
-        Describe the parameter and outcome fields that :meth:`report_points` reports for every point.
+        Describe the fields of the points that :meth:`report_points` reports.
 
         Returns
         -------
         tuple[dict[str, DataKey], dict[str, DataKey]]
-            The data keys of the parameter fields and of the outcome fields, keyed by field name. A name must not
-            be in both.
+            The parameter and outcome data keys, keyed by field name, with no name in both.
         """
         ...
 
@@ -158,24 +151,19 @@ class ReportsPoints(Protocol):
         self, suggestions: Sequence[Mapping], outcomes: Sequence[Mapping]
     ) -> Sequence[tuple[Any, Mapping, Mapping]]:
         """
-        Report the parameters and outcomes of evaluated points, whether or not they have been ingested.
-
-        Each point reports every parameter field and every outcome field that :meth:`describe_points` describes.
+        Report the parameters and outcomes of evaluated points.
 
         Parameters
         ----------
         suggestions : Sequence[Mapping]
             The evaluated suggestions, each with an ``"_id"``.
         outcomes : Sequence[Mapping]
-            Their outcomes, matched to the suggestions by ``"_id"``.
+            Their outcomes, matched by ``"_id"``.
 
         Returns
         -------
         Sequence[tuple[Any, Mapping, Mapping]]
-            For each suggestion, in order, a tuple of:
-              - the ``"_id"``
-              - its parameters, with a value for every described parameter field
-              - its outcomes, with a value for every described outcome field
+            For each suggestion, in order: its ``"_id"``, its parameters, and its outcomes.
         """
         ...
 

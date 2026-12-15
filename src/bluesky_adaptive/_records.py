@@ -77,8 +77,7 @@ class RunRecorder:
     parameters and outcomes. The descriptor's ``object_keys`` name the parameter fields under
     ``"parameters"`` and the outcome fields under ``"outcomes"``.
 
-    :meth:`record` infers the fields from the first recorded step. :meth:`record_points` records the points an
-    optimizer reported with the parameter and outcome fields of :attr:`data_keys`.
+    :meth:`record` infers the fields from the first recorded step; :meth:`record_points` uses :attr:`data_keys`.
 
     Every callback receives every later document even if another callback raises: the first exception
     is raised once the documents have reached all callbacks, and later ones are logged. If a callback
@@ -134,14 +133,12 @@ class RunRecorder:
     @property
     def data_keys(self) -> tuple[dict[str, DataKey], dict[str, DataKey]] | None:
         """
-        The parameter and outcome data keys that :meth:`record_points` records, or ``None`` until they are set.
-
-        Set them to the ``(parameters, outcomes)`` that ``ReportsPoints.describe_points`` returns.
+        The parameter and outcome data keys from ``describe_points()``, or ``None`` until set.
 
         Raises
         ------
         ValueError
-            On setting, if a field name starts with ``"adaptive_"`` or is both a parameter and an outcome.
+            On setting, if a field starts with ``"adaptive_"`` or is in both groups.
         """
         return self._data_keys
 
@@ -211,26 +208,23 @@ class RunRecorder:
 
     def record_points(self, iteration: int, acquisition_uid: Any, points: Sequence[tuple[Any, Mapping, Mapping]]) -> None:
         """
-        Record the points an optimizer reported, one event per point, with the fields of :attr:`data_keys`.
+        Record reported points, one event per point.
 
-        Parameter fields take their values from the reported parameters and outcome fields from the reported
-        outcomes. Every point is checked before any document is composed. A reported field that :attr:`data_keys`
-        does not describe in its group is not recorded, with a warning the first time.
+        Fields that :attr:`data_keys` does not describe are dropped, with one warning per run.
 
         Parameters
         ----------
         iteration : int
             The loop iteration, or ``-1`` outside an iterating loop.
         acquisition_uid : Any
-            The value returned by the acquisition plan. Recorded as is if it is a string, otherwise as
-            its ``repr``.
+            The value returned by the acquisition plan, recorded as its ``repr`` unless it is a string.
         points : Sequence[tuple[Any, Mapping, Mapping]]
-            The ``(id, parameters, outcomes)`` of each point, as ``ReportsPoints.report_points`` returns them.
+            The ``(id, parameters, outcomes)`` that ``ReportsPoints.report_points`` returns.
 
         Raises
         ------
         ValueError
-            If a point does not report every field of :attr:`data_keys`. Nothing of the step is recorded.
+            If a point lacks a described field. Nothing of the step is sent.
         """
         # The loop sets data_keys from describe_points() before recording a run's first points.
         parameter_keys, outcome_keys = cast(tuple[dict[str, DataKey], dict[str, DataKey]], self._data_keys)

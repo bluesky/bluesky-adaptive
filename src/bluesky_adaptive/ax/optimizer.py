@@ -45,15 +45,14 @@ def _float_data_key() -> DataKey:
 
 def _parameter_data_key(parameter: Parameter, *, can_be_inactive: bool) -> DataKey:
     """
-    Return the data key of a parameter, with a range's bounds as control limits and a string choice's choices.
+    Return a parameter's data key, with range bounds as control limits and string choices as choices.
 
-    A parameter that can be inactive, a dependent of a hierarchical parameter, is a float field that is NaN in the
-    trials where it is inactive, as in Ax's summary.
+    A hierarchical dependent, inactive in some trials, is a float field that is NaN where inactive.
 
     Raises
     ------
     ValueError
-        If a string or boolean parameter can be inactive, since its missing value cannot be recorded.
+        If a string or boolean parameter is a hierarchical dependent.
     """
     if can_be_inactive and parameter.parameter_type in (ParameterType.STRING, ParameterType.BOOL):
         raise ValueError(
@@ -80,10 +79,9 @@ def _parameter_data_key(parameter: Parameter, *, can_be_inactive: bool) -> DataK
 
 def _outcome_fields(metrics: Iterable[str]) -> dict[str, tuple[str, bool]]:
     """
-    Return the outcome fields of the metrics: each field's metric, and whether it is that metric's standard error.
+    Map each outcome field to its metric and whether it is that metric's standard error.
 
-    A metric ``m`` has the fields ``m``, its mean, and ``m_sem``, its standard error, unless a metric is named
-    ``m_sem``: that metric's mean then takes the field, as Ax keeps it as an ordinary metric.
+    A metric named ``m_sem`` takes that field from ``m``'s standard error.
     """
     metric_names = list(dict.fromkeys(metrics))
     fields = {metric: (metric, False) for metric in metric_names}
@@ -216,26 +214,21 @@ class AxOptimizer(
 
     def describe_points(self) -> tuple[dict[str, DataKey], dict[str, DataKey]]:
         """
-        Describe the fields that :meth:`report_points` reports, as Ax's summary of the experiment shows them.
+        Describe the fields of :meth:`report_points`, as Ax's ``Client.summarize()`` shows them.
 
-        The parameter fields are the parameters of the search space. Range parameters carry their bounds as control
-        limits, and string choice parameters their choices. A dependent of a hierarchical parameter, inactive in
-        some trials, is a float field that is NaN where it is inactive.
-
-        The outcome fields are ``m``, the mean, and ``m_sem``, the standard error, of each metric ``m``. A metric
-        named like a parameter is not described, as the parameter takes its name. A parameter or a metric named
-        ``m_sem`` takes the field of ``m``'s standard error, which is then not described, with a warning.
+        Each metric ``m`` has the fields ``m``, its mean, and ``m_sem``, its standard error. A parameter takes
+        precedence over a metric of the same name; a parameter or metric named ``m_sem`` takes precedence over
+        ``m``'s standard error, with a warning.
 
         Returns
         -------
         tuple[dict[str, DataKey], dict[str, DataKey]]
-            The data keys of the parameter fields and of the outcome fields.
+            The parameter and outcome data keys.
 
         Raises
         ------
         ValueError
-            If a string or boolean parameter is a dependent of a hierarchical parameter, since its missing value
-            cannot be recorded.
+            If a string or boolean parameter is a hierarchical dependent.
         """
         experiment = self._client._experiment
         parameters = experiment.search_space.parameters
@@ -271,13 +264,9 @@ class AxOptimizer(
         self, suggestions: Sequence[Mapping], outcomes: Sequence[Mapping]
     ) -> list[tuple[Hashable, dict[str, Any], dict[str, float]]]:
         """
-        Report points with their parameters as Ax stores them and each outcome parsed as Ax ingests it.
+        Report points with their parameters as Ax stored them and their outcomes as Ax parses them.
 
-        The parameters are those of the trial whose index is the point's ID, or of the baseline arm for the
-        ``"baseline"`` ID, or else the suggestion's own. Every parameter of the search space is reported, NaN where
-        it is inactive. The outcomes hold the mean ``m`` and standard error ``m_sem`` of each metric of the
-        experiment and each outcome, NaN for a metric that the outcome lacks or a standard error it does not give.
-        A metric named ``m_sem`` takes the field of ``m``'s standard error.
+        Inactive parameters, missing metrics, and missing standard errors are NaN.
 
         Parameters
         ----------
@@ -289,7 +278,7 @@ class AxOptimizer(
         Returns
         -------
         list[tuple[Hashable, dict[str, Any], dict[str, float]]]
-            For each suggestion, in order, a tuple of its ID, its parameters, and its outcomes.
+            For each suggestion, in order: its ID, its parameters, and its outcomes.
 
         Raises
         ------

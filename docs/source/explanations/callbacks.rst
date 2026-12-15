@@ -56,18 +56,16 @@ An optimization run contains the same document types as any other Bluesky run:
     One ``primary`` stream. Its ``object_keys`` name the parameter fields under ``"parameters"``
     and the outcome fields under ``"outcomes"``. If the optimizer implements
     :class:`~bluesky_adaptive.protocols.ReportsPoints`, as :class:`~bluesky_adaptive.ax.optimizer.AxOptimizer`
-    does, its ``describe_points()`` method defines these two groups of fields and their data keys;
-    otherwise the first evaluated point defines them.
+    does, its ``describe_points()`` defines both groups and their data keys; otherwise the first evaluated point
+    defines them.
 
 ``event``
     One event per evaluated point: its parameter and outcome values, its suggestion ID
     (``adaptive_suggestion_id``), its iteration (``adaptive_iteration``), and the UID returned by
     the acquisition plan (``adaptive_acquisition_uid``), or the queue item UID for a ``QueueserverAgent``.
     If the optimizer reports points, the values are what its ``report_points()`` returns after the step is
-    ingested, such as each Ax metric's mean and standard error (``<metric>_sem``): each parameter field from the
-    reported parameters and each outcome field from the reported outcomes. A point that misses a described field
-    fails the run before any of its step's documents are sent. A field it reports but had not described after the
-    run's first step is not recorded, and a warning is logged.
+    ingested, such as each Ax metric's mean and standard error (``<metric>_sem``). A point missing a described field
+    fails the run before its step is recorded; a reported field that was not described is dropped with a warning.
 
 ``stop``
     Completion status and reason, useful for summaries or cleanup.

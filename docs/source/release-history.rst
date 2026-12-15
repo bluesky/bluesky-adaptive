@@ -36,25 +36,18 @@ Breaking Changes
   ``repr``. The descriptor's ``object_keys`` name the parameter (``"parameters"``) and outcome (``"outcomes"``)
   fields instead of ``DataKey`` ``source`` values. Parameter and outcome names must not start with ``adaptive_``,
   and a parameter and an outcome must not share a name.
-* Optimization runs of an optimizer that implements the new ``bluesky_adaptive.protocols.ReportsPoints`` record the
-  parameter and outcome fields that its ``describe_points()`` returns, as a ``(parameters, outcomes)`` pair of data key
-  mappings, once the run's first step is ingested, with the parameters and outcomes that its
-  ``report_points(suggestions, outcomes)`` returns after each step is ingested, instead of the suggestions and
-  outcomes. The descriptor's ``object_keys`` come from these two groups, and a name must not be in both. Every
-  reported point must report every described field, each from its own group, so a reported outcome never replaces a
-  parameter: a step with a point that misses one raises ``ValueError`` naming the fields and the point before any of
-  its documents are composed. A field that it reports but did not describe is not recorded, and a warning is logged
+* Optimization runs of an optimizer that implements the new ``bluesky_adaptive.protocols.ReportsPoints`` record what
+  its ``report_points(suggestions, outcomes)`` returns after each step is ingested, instead of the suggestions and
+  outcomes, with the ``(parameters, outcomes)`` data keys that its ``describe_points()`` returns. Every reported point
+  must have every described field; a step that misses one raises ``ValueError`` before anything of it is recorded.
+  Reported fields that were not described are dropped with a warning
   (`#82 <https://github.com/bluesky/bluesky-adaptive/issues/82>`_).
-* ``AxOptimizer`` implements ``ReportsPoints``, recording what Ax's ``Client.summarize()`` shows. Its optimization runs
-  record each parameter as Ax stores it for the trial, NaN where a dependent of a hierarchical choice is inactive, and,
-  for each metric ``m`` of the experiment, its mean as ``m`` and its standard error as ``m_sem``, parsed as Ax ingests
-  outcomes and NaN when the evaluation gave none. Numeric dependents of a hierarchical choice are recorded as floats;
-  string and boolean dependents raise ``ValueError``, since a missing string or boolean value does not round-trip
-  through Tiled. A parameter takes precedence over a metric of the same name, which is not recorded. A metric named
-  ``m_sem``, or a parameter, takes precedence over the standard error of ``m``, which is then not recorded, with a
-  warning. Ax adds an outcome that is not one of the experiment's metrics as a tracking metric when it is ingested, so
-  one that first appears after a run's first step is recorded from the next run on; configure it beforehand, for
-  example with ``ax_client.configure_tracking_metrics``, to record it in every run.
+* ``AxOptimizer`` implements ``ReportsPoints`` and records what Ax's ``Client.summarize()`` shows: each parameter as
+  Ax stored it, and for each metric ``m`` its mean as ``m`` and its standard error as ``m_sem``, NaN when missing.
+  Inactive dependents of a hierarchical choice are NaN, so numeric ones are recorded as floats; string and boolean
+  ones raise ``ValueError``. A parameter takes precedence over a metric of the same name, and a parameter or metric
+  named ``m_sem`` over ``m``'s standard error. An outcome that is not yet a metric is recorded from the next run on;
+  configure it beforehand, for example with ``ax_client.configure_tracking_metrics``, to record it in every run.
 * Removed ``OptimizationCallbackRouter``, ``optimize_step`` (use ``optimize`` with ``iterations=1``),
   ``plan_stubs.read_step``, ``utils.InferredReadable``, ``utils.Source``, the ``readable_cache`` argument of
   ``optimize``, ``optimize_in_run``, and ``sample_suggestions``, and the ``plans.OPTIMIZE_RUN_KEY``,
