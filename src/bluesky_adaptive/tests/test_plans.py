@@ -1517,6 +1517,7 @@ def test_optimization_runs_record_the_problem_optimization_uid_and_entry_point(R
     ids=["optimize", "optimize_in_run", "sample_suggestions", "acquire_baseline"],
 )
 def test_optimization_runs_add_caller_metadata_to_start(RE, run_plan, plan_name):
+    """Caller metadata reaches the start document, merged under "bluesky-adaptive", and the plan's own keys win."""
     optimizer = MagicMock(spec=Optimizer)
     optimizer.suggest.return_value = [{"x1": 0.0, "_id": 0}]
     problem = OptimizationProblem(
@@ -1529,11 +1530,24 @@ def test_optimization_runs_add_caller_metadata_to_start(RE, run_plan, plan_name)
     )
     callback, documents = _collect_documents()
 
-    RE(run_plan(problem, callback, {"tiled_access_tags": ["proposal-1"], "plan_name": "user"}))
+    RE(
+        run_plan(
+            problem,
+            callback,
+            {
+                "tiled_access_tags": ["proposal-1"],
+                "plan_name": "user",
+                "bluesky-adaptive": {"user_key": 1, "optimization_uid": "user", "entry_point": "user"},
+            },
+        )
+    )
 
     start = next(doc for name, doc in documents if name == "start")
     assert start["tiled_access_tags"] == ["proposal-1"]
     assert start["plan_name"] == plan_name
+    assert start["bluesky-adaptive"]["user_key"] == 1
+    assert start["bluesky-adaptive"]["optimization_uid"] == problem.optimization_uid
+    assert start["bluesky-adaptive"]["entry_point"] == plan_name
 
 
 @pytest.mark.parametrize(

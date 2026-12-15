@@ -207,9 +207,28 @@ def _callable_name(obj: object) -> str:
 
 
 def collect_optimization_metadata(
-    optimization_problem: OptimizationProblem | QueueserverOptimizationProblem, entry_point: str
+    optimization_problem: OptimizationProblem | QueueserverOptimizationProblem,
+    entry_point: str,
+    user_metadata: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Collect the start document metadata of an optimization run started by ``entry_point``."""
+    """Collect the start document metadata of an optimization run started by ``entry_point``.
+
+    Parameters
+    ----------
+    optimization_problem : OptimizationProblem | QueueserverOptimizationProblem
+        The problem the run optimizes.
+    entry_point : str
+        The name of the plan or method that starts the run.
+    user_metadata : Mapping[str, Any] | None, optional
+        Extra start document metadata supplied by the user. The collected keys take precedence, except that
+        the user's ``"bluesky-adaptive"`` mapping is merged into the collected one rather than replaced.
+
+    Returns
+    -------
+    dict[str, Any]
+        The start document metadata.
+    """
+    user_metadata = user_metadata or {}
     evaluation_function_name = _callable_name(optimization_problem.evaluation_function)
     acquisition_plan = optimization_problem.acquisition_plan
     acquisition_plan_name = acquisition_plan if isinstance(acquisition_plan, str) else _callable_name(acquisition_plan)
@@ -227,4 +246,8 @@ def collect_optimization_metadata(
     adaptive_metadata = {"optimization_uid": optimization_problem.optimization_uid, "entry_point": entry_point, **metadata}
     if isinstance(optimization_problem.optimizer, HasMetadata):
         adaptive_metadata["optimizer_metadata"] = dict(optimization_problem.optimizer.metadata)
-    return {**metadata, "bluesky-adaptive": adaptive_metadata}
+    return {
+        **user_metadata,
+        **metadata,
+        "bluesky-adaptive": {**user_metadata.get("bluesky-adaptive", {}), **adaptive_metadata},
+    }

@@ -196,7 +196,8 @@ def optimize(
     callbacks : Iterable[DocumentCallback], optional
         Callbacks that receive the optimization run's documents.
     metadata : Mapping[str, Any] | None, optional
-        Extra start document metadata for the optimization run. Keys the plan records take precedence.
+        Extra start document metadata for the optimization run. Keys the plan records take precedence; a
+        ``"bluesky-adaptive"`` mapping is merged into the plan's.
     acquisition_plan_kwargs : Mapping[str, Any] | None, optional
         Keyword arguments passed to the acquisition plan on every acquisition of this call.
 
@@ -217,8 +218,7 @@ def optimize(
     recorder = RunRecorder(
         callbacks=callbacks,
         metadata={
-            **(metadata or {}),
-            **collect_optimization_metadata(optimization_problem, "optimize"),
+            **collect_optimization_metadata(optimization_problem, "optimize", metadata),
             "plan_name": "optimize",
             "iterations": iterations,
             "n_points": n_points,
@@ -305,12 +305,13 @@ def optimize_in_run(
     callbacks : Iterable[DocumentCallback], optional
         Callbacks that receive the optimization run's documents.
     metadata : Mapping[str, Any] | None, optional
-        Extra start document metadata for the optimization run. Keys the plan records take precedence.
+        Extra start document metadata for the optimization run. Keys the plan records take precedence; a
+        ``"bluesky-adaptive"`` mapping is merged into the plan's.
     acquisition_plan_kwargs : Mapping[str, Any] | None, optional
         Keyword arguments passed to the acquisition plan on every acquisition of this call.
     """
     optimization_md = {
-        **collect_optimization_metadata(optimization_problem, "optimize_in_run"),
+        **collect_optimization_metadata(optimization_problem, "optimize_in_run", metadata),
         "plan_name": "optimize_in_run",
         "iterations": iterations,
         "n_points": n_points,
@@ -331,7 +332,6 @@ def optimize_in_run(
         recorder = RunRecorder(
             callbacks=callbacks,
             metadata={
-                **(metadata or {}),
                 **optimization_md,
                 "bluesky-adaptive": {
                     **optimization_md["bluesky-adaptive"],
@@ -423,7 +423,8 @@ def sample_suggestions(
     callbacks : Iterable[DocumentCallback], optional
         Callbacks that receive the optimization run's documents.
     metadata : Mapping[str, Any] | None, optional
-        Extra start document metadata for the optimization run. Keys the plan records take precedence.
+        Extra start document metadata for the optimization run. Keys the plan records take precedence; a
+        ``"bluesky-adaptive"`` mapping is merged into the plan's.
     acquisition_plan_kwargs : Mapping[str, Any] | None, optional
         Keyword arguments passed to the acquisition plan.
 
@@ -463,8 +464,7 @@ def sample_suggestions(
     recorder = RunRecorder(
         callbacks=callbacks,
         metadata={
-            **(metadata or {}),
-            **collect_optimization_metadata(optimization_problem, "sample_suggestions"),
+            **collect_optimization_metadata(optimization_problem, "sample_suggestions", metadata),
             "plan_name": "sample_suggestions",
             "suggestions": suggestions,
         },
@@ -507,7 +507,8 @@ def acquire_baseline(
     callbacks : Iterable[DocumentCallback], optional
         Callbacks that receive the optimization run's documents.
     metadata : Mapping[str, Any] | None, optional
-        Extra start document metadata for the optimization run. Keys the plan records take precedence.
+        Extra start document metadata for the optimization run. Keys the plan records take precedence; a
+        ``"bluesky-adaptive"`` mapping is merged into the plan's.
     acquisition_plan_kwargs : Mapping[str, Any] | None, optional
         Keyword arguments passed to the acquisition plan.
 
@@ -535,8 +536,7 @@ def acquire_baseline(
     recorder = RunRecorder(
         callbacks=callbacks,
         metadata={
-            **(metadata or {}),
-            **collect_optimization_metadata(optimization_problem, "acquire_baseline"),
+            **collect_optimization_metadata(optimization_problem, "acquire_baseline", metadata),
             "plan_name": "acquire_baseline",
             "suggestions": points,
         },
