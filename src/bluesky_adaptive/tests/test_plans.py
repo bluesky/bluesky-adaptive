@@ -300,7 +300,8 @@ def test_optimize(RE):
     assert data["adaptive_acquisition_uid"] and isinstance(data["adaptive_acquisition_uid"], str)
 
 
-def test_optimize_records_what_a_points_reporting_optimizer_reports(RE):
+@pytest.mark.parametrize("optimization_plan", [optimize, optimize_in_run])
+def test_optimization_plans_record_what_a_points_reporting_optimizer_reports(RE, optimization_plan):
     class PointsOptimizer(Optimizer, ReportsPoints): ...
 
     optimizer = MagicMock(spec=PointsOptimizer)
@@ -323,7 +324,7 @@ def test_optimize_records_what_a_points_reporting_optimizer_reports(RE):
     )
 
     callback, documents = _collect_documents()
-    RE(optimize(problem, iterations=2, callbacks=[callback]))
+    RE(optimization_plan(problem, iterations=2, callbacks=[callback]))
 
     assert [name for name, *_ in optimizer.mock_calls] == [
         "suggest",

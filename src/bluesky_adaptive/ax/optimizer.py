@@ -234,13 +234,16 @@ class AxOptimizer(
         for suggestion in suggestions:
             point_id = suggestion[ID_KEY]
             outcome = {key: value for key, value in outcome_by_id[point_id].items() if key != ID_KEY}
-            reported: dict[str, float] = {}
-            for metric in dict.fromkeys([*metrics, *outcome]):
-                mean, sem = (
-                    _validate_and_extract_single_metric_data(outcome[metric]) if metric in outcome else (math.nan, None)
-                )
+            reported = {
+                field: math.nan
+                for metric in dict.fromkeys([*metrics, *outcome])
+                for field in (metric, f"{metric}{_SEM_SUFFIX}")
+            }
+            for metric, value in outcome.items():
+                mean, sem = _validate_and_extract_single_metric_data(value)
                 reported[metric] = mean
-                reported[f"{metric}{_SEM_SUFFIX}"] = math.nan if sem is None else sem
+                if sem is not None:
+                    reported[f"{metric}{_SEM_SUFFIX}"] = sem
             points.append((point_id, {key: value for key, value in suggestion.items() if key != ID_KEY}, reported))
         return points
 

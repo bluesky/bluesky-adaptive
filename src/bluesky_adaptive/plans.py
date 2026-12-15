@@ -319,6 +319,7 @@ def optimize_in_run(
     plan_kwargs = acquisition_plan_kwargs or {}
 
     optimizer = optimization_problem.optimizer
+    reporter = optimizer if isinstance(optimizer, ReportsPoints) else None
     actuators = optimization_problem.actuators
     acquisition_plan = (
         cast(AcquisitionPlan[TUid], list_scan_in_run)
@@ -360,7 +361,13 @@ def optimize_in_run(
 
                 yield from call_in_thread(optimizer.ingest, outcomes)
                 # Recorded after ingesting, so that a failing callback cannot cost the optimizer an evaluated step.
-                recorder.record(iteration, uid, suggestions, outcomes)
+                if reporter is not None:
+                    if recorder.data_keys is None:
+                        recorder.data_keys = yield from call_in_thread(reporter.describe_points)
+                    points = yield from call_in_thread(reporter.report_points, suggestions, outcomes)
+                    recorder.record_points(iteration, uid, points)
+                else:
+                    recorder.record(iteration, uid, suggestions, outcomes)
 
                 if isinstance(optimizer, SupportsStoppingCriteria):
                     stop_now, stop_reason = optimizer.should_stop()
