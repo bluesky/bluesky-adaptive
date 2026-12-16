@@ -233,6 +233,56 @@ def test_runner_stop_waits_for_in_flight_evaluation(mock_optimization_problem):
     problem.optimizer.ingest.assert_called_once()
 
 
+def test_runner_stop_during_startup_submits_nothing(mock_optimization_problem):
+    """stop() while run() checks the environment ends the run before it suggests or submits anything."""
+    mock_client = MagicMock(spec=QueueserverClient)
+    runner = QueueserverOptimizationRunner(optimization_problem=mock_optimization_problem, queueserver_client=mock_client)
+    mock_client.check_environment.side_effect = runner.stop
+
+    result = runner.run(iterations=5).result(timeout=5)
+
+    assert result == OptimizationResult(iterations_completed=0, num_points=1, uids=())
+    mock_optimization_problem.optimizer.suggest.assert_not_called()
+    mock_client.submit_plan.assert_not_called()
+
+
+@pytest.mark.parametrize("stopped_suggest", [0, 1], ids=["first-suggest", "next-suggest"])
+def test_runner_stop_during_suggest_submits_nothing_further(stopped_suggest):
+    """stop() while suggest() runs marks its suggestions failed instead of submitting them, and ends the run."""
+
+    class FaultAwareOptimizer(Optimizer, TrialFaultAware): ...
+
+    optimizer = MagicMock(spec=FaultAwareOptimizer)
+    mock_client = MagicMock(spec=QueueserverClient)
+    mock_client.submit_plan.side_effect = (f"item-{i}" for i in itertools.count())
+    problem = QueueserverOptimizationProblem(
+        optimizer=optimizer,
+        actuators=["motor1"],
+        sensors=["det"],
+        evaluation_function=lambda uid, suggestions: [{"_id": s["_id"], "objective": 1.0} for s in suggestions],
+    )
+    callback, documents = _collector()
+    runner = QueueserverOptimizationRunner(
+        optimization_problem=problem, queueserver_client=mock_client, callbacks=[callback]
+    )
+    calls = itertools.count()
+
+    def suggest(num_points):
+        call_index = next(calls)
+        if call_index == stopped_suggest:
+            runner.stop()
+        return [{"_id": call_index, "motor1": 1.0}]
+
+    optimizer.suggest.side_effect = suggest
+
+    result = runner.run(iterations=5).result(timeout=5)
+
+    assert result.iterations_completed == stopped_suggest
+    assert mock_client.submit_plan.call_count == stopped_suggest
+    optimizer.register_failures.assert_called_once_with([{"_id": stopped_suggest, "motor1": 1.0}])
+    assert documents[-1][1]["exit_status"] == "success"
+
+
 def test_runner_submit_suggestions_to_queueserver():
     """Test run() gets suggestions from optimizer and submits plan to queueserver."""
     mock_client = MagicMock(spec=QueueserverClient)
@@ -853,6 +903,49 @@ def test_runner_cancelled_run_aborts_optimization_run(mock_optimization_problem)
 
     assert [name for name, _ in documents] == ["start", "stop"]
     assert documents[-1][1]["exit_status"] == "abort"
+
+
+@pytest.mark.parametrize("failure_site", ["first-submission", "evaluation"])
+def test_runner_cancel_while_registering_failures_records_the_original_error(failure_site):
+    """Cancelling while a failed loop registers its failures still stops the optimization run with that error."""
+
+    class FaultAwareOptimizer(Optimizer, TrialFaultAware): ...
+
+    original = RuntimeError("acquisition failed")
+    optimizer = MagicMock(spec=FaultAwareOptimizer)
+    optimizer.suggest.return_value = [{"_id": 0, "motor1": 1.0}]
+    mock_client = MagicMock(spec=QueueserverClient)
+    evaluation_function = MagicMock()
+    if failure_site == "first-submission":
+        mock_client.submit_plan.side_effect = original
+    else:
+        mock_client.submit_plan.return_value = "item-0"
+        evaluation_function.side_effect = original
+    problem = QueueserverOptimizationProblem(
+        optimizer=optimizer, actuators=["motor1"], sensors=["det"], evaluation_function=evaluation_function
+    )
+    callback, documents = _collector()
+    runner = QueueserverOptimizationRunner(
+        optimization_problem=problem, queueserver_client=mock_client, callbacks=[callback]
+    )
+
+    async def cancel_while_registering_failures():
+        loop = asyncio.get_running_loop()
+        task = asyncio.create_task(runner.run_async(iterations=3))
+        # Scheduled before the worker thread reports that register_failures() returned, so the cancel lands first.
+        optimizer.register_failures.side_effect = lambda suggestions: loop.call_soon_threadsafe(task.cancel)
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(cancel_while_registering_failures())
+
+    optimizer.register_failures.assert_called_once()
+    assert [name for name, _ in documents if name == "stop"] == ["stop"]
+    stop = documents[-1][1]
+    assert (stop["exit_status"], stop["reason"]) == (
+        "fail",
+        "Iteration 0 with suggestion IDs [0] failed: RuntimeError: acquisition failed",
+    )
 
 
 def test_runner_cancel_during_delivery_stops_after_the_delivered_documents(mock_optimization_problem):
