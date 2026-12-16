@@ -5,9 +5,8 @@ from threading import Event
 from unittest.mock import MagicMock
 
 import pytest
-from bluesky import plan_stubs as bps
 from bluesky.run_engine import RunEngine
-from bluesky.utils import RunEngineInterrupted
+from bluesky.utils import RequestAbort, RequestStop, RunEngineInterrupted
 
 from bluesky_adaptive._compat import call_in_thread
 from bluesky_adaptive.plan_stubs import navigate_to_best
@@ -21,24 +20,18 @@ def RE():
     return RunEngine({})
 
 
-@pytest.fixture
-def fallback(monkeypatch):
-    monkeypatch.delattr(bps, "call_in_thread", raising=False)
-    return call_in_thread
-
-
-def test_thread_plan_preview_and_callback_errors(RE, fallback):
+def test_thread_plan_preview_and_callback_errors(RE):
     callback = MagicMock(side_effect=StopIteration)
-    assert [msg.command for msg in fallback(callback, f=1)] == ["wait_for"]
+    assert [msg.command for msg in call_in_thread(callback, f=1)] == ["wait_for"]
     callback.assert_not_called()
     with pytest.raises(RuntimeError, match="raised StopIteration") as exc:
-        RE(fallback(callback, f=1))
+        RE(call_in_thread(callback, f=1))
     assert isinstance(exc.value.__cause__, StopIteration)
     callback.assert_called_once_with(f=1)
 
 
 @pytest.mark.parametrize("rewindable", [True, False])
-def test_thread_plan_resumes_the_original_evaluation(RE, fallback, rewindable):
+def test_thread_plan_resumes_the_original_evaluation(RE, rewindable):
     RE.rewindable = rewindable
     release = Event()
     results = []
@@ -51,7 +44,7 @@ def test_thread_plan_resumes_the_original_evaluation(RE, fallback, rewindable):
     callback = MagicMock(side_effect=evaluate)
 
     def evaluate_plan():
-        results.append((yield from fallback(callback)))
+        results.append((yield from call_in_thread(callback)))
 
     try:
         with pytest.raises(RunEngineInterrupted):
@@ -64,28 +57,87 @@ def test_thread_plan_resumes_the_original_evaluation(RE, fallback, rewindable):
     callback.assert_called_once_with()
 
 
-def test_thread_plan_reports_worker_failure_after_abort(RE, fallback):
-    release = Event()
+@pytest.fixture
+def compat_records():
     records = Queue()
     handler = QueueHandler(records)
     logger = logging.getLogger("bluesky_adaptive._compat")
+    logger.addHandler(handler)
+    yield records
+    logger.removeHandler(handler)
+
+
+@pytest.mark.parametrize(("interrupt", "exception"), [("stop", RequestStop), ("abort", RequestAbort)])
+def test_thread_plan_waits_for_the_worker_when_stopped(RE, interrupt, exception):
+    release = Event()
+    finished = Event()
+    raised = []
+
+    def evaluate():
+        RE.request_pause(defer=False)
+        assert release.wait(5)
+        finished.set()
+        return 7
+
+    def evaluate_plan():
+        try:
+            yield from call_in_thread(evaluate)
+        except Exception as error:
+            raised.append(error)
+            raise
+
+    try:
+        with pytest.raises(RunEngineInterrupted):
+            RE(evaluate_plan())
+        # Released by the message with which the plan waits for it after the interruption.
+        RE.msg_hook = lambda msg: release.set() if msg.command == "wait_for" else None
+        getattr(RE, interrupt)()
+        assert finished.is_set()
+    finally:
+        release.set()
+    assert [type(error) for error in raised] == [exception]
+
+
+def test_thread_plan_logs_worker_failure_when_aborted(RE, compat_records):
+    release = Event()
 
     def evaluate():
         RE.request_pause(defer=False)
         assert release.wait(5)
         raise ValueError("poll failed")
 
-    logger.addHandler(handler)
     try:
         with pytest.raises(RunEngineInterrupted):
-            RE(fallback(evaluate))
+            RE(call_in_thread(evaluate))
+        RE.msg_hook = lambda msg: release.set() if msg.command == "wait_for" else None
         RE.abort()
-        release.set()
-        record = records.get(timeout=5)
     finally:
         release.set()
-        logger.removeHandler(handler)
+    record = compat_records.get_nowait()  # logged before RE.abort() returned
     assert record.levelno == logging.ERROR
+    assert "failed while its plan was interrupted" in record.getMessage()
+    assert "ValueError: poll failed" in record.getMessage()
+
+
+def test_thread_plan_leaves_the_worker_running_when_halted(RE, compat_records):
+    release = Event()
+
+    def evaluate():
+        RE.request_pause(defer=False)
+        assert release.wait(5)
+        raise ValueError("poll failed")
+
+    try:
+        with pytest.raises(RunEngineInterrupted):
+            RE(call_in_thread(evaluate))
+        # RE.halt() closes the plan, which cannot wait for the worker without blocking the RunEngine loop.
+        RE.halt()
+        assert compat_records.empty()
+    finally:
+        release.set()
+    record = compat_records.get(timeout=5)
+    assert record.levelno == logging.ERROR
+    assert "failed after its plan ended" in record.getMessage()
     assert "ValueError: poll failed" in record.getMessage()
 
 
