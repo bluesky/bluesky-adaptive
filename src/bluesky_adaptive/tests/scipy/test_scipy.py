@@ -3,63 +3,14 @@ from unittest.mock import MagicMock
 import pytest
 
 from bluesky_adaptive.ax import Objective, RangeDOF
-from bluesky_adaptive.protocols import ID_KEY, AcquisitionPlan, EvaluationFunction
+from bluesky_adaptive.protocols import ID_KEY
 from bluesky_adaptive.scipy.configs import ScipyCFG
 from bluesky_adaptive.scipy.inverter import InteractiveOptimizer
 from bluesky_adaptive.scipy.normalizers import ScipyResult
 from bluesky_adaptive.scipy.scipy import Scipy
 
 from ..conftest import MovableSignal, ReadableSignal
-
-
-@pytest.fixture(scope="function")
-def mock_evaluation_function():
-    return MagicMock(spec=EvaluationFunction)
-
-
-@pytest.fixture(scope="function")
-def mock_acquisition_plan():
-    return MagicMock(spec=AcquisitionPlan)
-
-
-# agent.optimizer.close() is called so the standard timeout doesnt make the testing take forever
-
-
-@pytest.fixture(scope="function")
-def agent_prep(mock_evaluation_function, mock_acquisition_plan):
-    movable1 = MovableSignal(name="test_movable1")
-    movable2 = MovableSignal(name="test_movable2")
-    readable = ReadableSignal(name="test_readable")
-    dof1 = RangeDOF(actuator=movable1, bounds=(0, 10), parameter_type="float")
-    dof2 = RangeDOF(actuator=movable2, bounds=(0, 10), parameter_type="float")
-    objective = Objective(name="test_objective", minimize=False)
-    config = ScipyCFG(dofs=[dof1, dof2], objective=objective, threads=4)
-    agent = Scipy(
-        sensors=[readable],
-        config=config,
-        evaluation_function=mock_evaluation_function,
-        acquisition_plan=mock_acquisition_plan,
-        name="test_experiment",
-        timeout=5,
-    )
-    return agent
-
-
-@pytest.fixture(scope="function")
-def secoundary_agent_prep(mock_evaluation_function, mock_acquisition_plan):
-    movable = MovableSignal(name="test_movable")
-    readable = ReadableSignal(name="test_readable")
-    dof = RangeDOF(actuator=movable, bounds=(0, 10), parameter_type="float")
-    objective = Objective(name="test_objective", minimize=False)
-    config = ScipyCFG(dofs=[dof], objective=objective)
-    agent = Scipy(
-        sensors=[readable],
-        config=config,
-        evaluation_function=mock_evaluation_function,
-        acquisition_plan=mock_acquisition_plan,
-        timeout=5,
-    )
-    return agent
+from .conftest import _drive_until_finished, _parabola
 
 
 def test_general_init(mock_evaluation_function, mock_acquisition_plan):
@@ -149,12 +100,14 @@ def test_agent_ingest(agent_prep):
     agent_prep.optimizer.close()
 
 
-def test_agent_multithread(agent_prep):
-    agent_prep.suggest(1)
-    agent_prep.ingest([{"test_movable1": 0.1, "test_movable2": 0.2, "test_objective": 0.3, ID_KEY: 0}])
-    params = agent_prep.suggest(4)
-    print(agent_prep.optimizer._active)
-    assert len(params) > 1
+def test_agent_multipoint(agent_prep):
+    steps = []
+    for _ in range(5):
+        suggestions = agent_prep.suggest()
+        steps.append(len(suggestions))
+        agent_prep.ingest([sugg | {"test_objective": _parabola(sugg)} for sugg in suggestions])
+    print(steps)
+    assert any(sample > 1 for sample in steps)
     agent_prep.optimizer.close()
 
 
@@ -351,27 +304,22 @@ def test_scipy_secoundary(secoundary_agent_prep):
     """Test Scipy with single DOF (one parameter)."""
     suggestions = secoundary_agent_prep.suggest(1)
     assert len(suggestions) == 1
-    assert "test_movable" in suggestions[0]
+    assert "test_movable1" in suggestions[0]
     secoundary_agent_prep.optimizer.close()
 
 
-def test_scipy_large_rescale_factors(mock_evaluation_function, mock_acquisition_plan):
+def test_scipy_large_rescale_factors(system_components, mock_evaluation_function, mock_acquisition_plan):
     """Test Scipy with large rescale factors (extreme scaling)."""
-    movable1 = MovableSignal(name="test_movable1")
-    movable2 = MovableSignal(name="test_movable2")
-    dof1 = RangeDOF(actuator=movable1, bounds=(0, 10), parameter_type="float")
-    dof2 = RangeDOF(actuator=movable2, bounds=(0, 10), parameter_type="float")
-    objective = Objective(name="test_objective", minimize=False)
-    readable = ReadableSignal(name="test_readable")
+    movables, readables, dofs, objective = system_components
 
     config = ScipyCFG(
-        dofs=[dof1, dof2],
+        dofs=dofs,
         objective=objective,
         rescale=[0.001, 1000.0],  # Extreme scaling
     )
 
     agent = Scipy(
-        sensors=[readable],
+        sensors=readables,
         config=config,
         evaluation_function=mock_evaluation_function,
         acquisition_plan=mock_acquisition_plan,
@@ -381,31 +329,27 @@ def test_scipy_large_rescale_factors(mock_evaluation_function, mock_acquisition_
     suggestions = agent.suggest(1)
     assert len(suggestions) == 1
     # Values should still be in original bounds
-    assert 0 <= suggestions[0]["test_movable1"] <= 10
-    assert 0 <= suggestions[0]["test_movable2"] <= 10
+    print(suggestions)
+    assert 0 <= suggestions[0][movables[0].name] <= 10
+    assert 0 <= suggestions[0][movables[1].name] <= 10
     agent.optimizer.close()
 
 
 def test_suggest_after_final_optimization(secoundary_agent_prep):
     """Test suggest() after final optimization returns final result parameterization."""
-    # Set final optimization result
-    secoundary_agent_prep.optimizer.final = ScipyResult(
-        x=[7.0],
-        fun=0.95,
-        nit=20,
-        status=0,
-    )
+    _drive_until_finished(secoundary_agent_prep)
 
-    suggestions = secoundary_agent_prep.optimizer.suggest()
+    suggestions = secoundary_agent_prep.suggest()
     assert len(suggestions) == 1
-    assert suggestions[0]["test_movable"] == 7.0
-    assert suggestions[0][ID_KEY] == 20
+    best = secoundary_agent_prep.get_best_points()[0]
+    for k, v in best[1].items():
+        assert v == suggestions[0][k]
     secoundary_agent_prep.optimizer.close()
 
 
 def test_optimize_with_prev_final(secoundary_agent_prep):
     """An optimization run starts from the final result of the previous run."""
-    secoundary_agent_prep.optimizer.final = ScipyResult(
+    secoundary_agent_prep.optimizer._final = ScipyResult(
         x=[7.0],
         fun=0.95,
         nit=20,

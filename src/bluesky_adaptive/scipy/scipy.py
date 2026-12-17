@@ -1,6 +1,7 @@
 """Scipy optimization power class for fast start QOL and Ax like agent behavior."""
 
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from typing import Any, Generic, cast
 
 from bluesky_adaptive._agent import _BaseAgent
@@ -54,9 +55,8 @@ class Scipy(_BaseAgent, Generic[TUid]):
         self._acquisition_plan = acquisition_plan
         self.timeout = kwargs.pop("timeout", 200)
         self.optimizer = InteractiveOptimizer(self.inner, timeout=self.timeout)
-        self.optimizer.force_resiliance = self.resiliance = kwargs.pop("resiliance", True)
+        self.optimizer.FORCE_RESILIANCE = self.resiliance = kwargs.pop("resiliance", True)
         super().__init__(optimization_uid=optimization_uid, metadata=metadata)
-        self.sessioning = kwargs.pop("sessioning", True)
 
     @classmethod
     def Agent(
@@ -160,7 +160,7 @@ class Scipy(_BaseAgent, Generic[TUid]):
             optimization_uid=self._optimization_uid,
         )
 
-    def suggest(self, num_points: int = 1) -> Sequence[Mapping]:
+    def suggest(self, num_points: int | None = None) -> Sequence[Mapping]:
         """
         Get the next point(s) to evaluate in the search space.
 
@@ -205,16 +205,27 @@ class Scipy(_BaseAgent, Generic[TUid]):
         """
         self.optimizer.ingest(points)
 
+    def should_stop(self) -> tuple[bool, str | None]:
+        """
+        Evaluate whether optimization should terminate early.
+
+        Returns
+        -------
+        tuple[bool, str | None]
+            (stop_now, reason). If stop_now is True, optimization should stop. If reason is provided, it will be logged.
+        """
+        return self.optimizer.should_stop()
+
     def optimize(self, iterations=10, n_points=1, *, acquisition_plan_kwargs: Mapping[str, Any] | None = None):
         """
         Optimization plan wrapper used by the agent interface.
 
         ``acquisition_plan_kwargs`` are passed to the acquisition plan on every acquisition of this call.
         """
-        if self.optimizer.final is not None:
-            self.config.initial = self.optimizer.final.x
-            self.optimizer = InteractiveOptimizer(self.inner, timeout=self.timeout)
-            self.optimizer.force_resiliance = self.resiliance
+        self.optimizer.FORCE_RESILIANCE = self.resiliance
+        with suppress(ValueError):
+            self.config.initial = list(self.optimizer.get_best_points()[0][1].values())
+
         optimize_plan = optimize(
             self.to_optimization_problem(),
             iterations=iterations,
@@ -223,10 +234,8 @@ class Scipy(_BaseAgent, Generic[TUid]):
             metadata=self._metadata,
             acquisition_plan_kwargs=acquisition_plan_kwargs,
         )
-        if self.sessioning:
-            with self.optimizer:
-                yield from optimize_plan
-        else:
+
+        with self.optimizer.session(self.config):
             yield from optimize_plan
 
     def get_best_points(self) -> list[tuple[Any, Mapping, Mapping]]:
