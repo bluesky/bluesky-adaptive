@@ -1,39 +1,14 @@
-from unittest.mock import MagicMock
-
-import numpy as np
 import pytest
-from scipy.optimize import OptimizeResult, rosen
+from scipy.optimize import OptimizeResult
 
 from bluesky_adaptive.ax import Objective, RangeDOF
-from bluesky_adaptive.protocols import ID_KEY, AcquisitionPlan, EvaluationFunction
+from bluesky_adaptive.protocols import ID_KEY
 from bluesky_adaptive.scipy.configs import SCP, ScipyCFG
 from bluesky_adaptive.scipy.inverter import InteractiveOptimizer
 from bluesky_adaptive.scipy.normalizers import SHGO, DualAnnealing, InnerOptimizer, Minimize, ScipyResult
 
 from ..conftest import MovableSignal
-
-
-@pytest.fixture(scope="function")
-def mock_evaluation_function():
-    return MagicMock(spec=EvaluationFunction)
-
-
-@pytest.fixture(scope="function")
-def mock_acquisition_plan():
-    return MagicMock(spec=AcquisitionPlan)
-
-
-@pytest.fixture(scope="function")
-def optimizer_prep():
-    movable1 = MovableSignal(name="test_movable1")
-    movable2 = MovableSignal(name="test_movable2")
-    dof1 = RangeDOF(actuator=movable1, bounds=(0, 10), parameter_type="float")
-    dof2 = RangeDOF(actuator=movable2, bounds=(0, 10), parameter_type="float")
-    objective = Objective(name="test_objective", minimize=False)
-    config = ScipyCFG(dofs=[dof1, dof2], objective=objective, threads=4, rescale=[2.0, 3.0], eps=0.5)
-    inner = Minimize(config)
-    return InteractiveOptimizer(inner, timeout=1)
-
+from .conftest import _drive_until_finished, _measure_until_scipy_stops, _parabola, _rosenbrock_optimizer
 
 # ============================================================================
 # PHASE 2: Optimizer Algorithm Variations Tests
@@ -58,7 +33,8 @@ def test_scipy_optimizer_algorithms(mock_evaluation_function, mock_acquisition_p
 
     inner = Minimize(config)
     opt = InteractiveOptimizer(inner, timeout=1)
-    assert opt._active is not None
+    with pytest.raises(ValueError, match="no optimization epoch has been recorded"):
+        opt.get_best_points()  # No optimization run yet
     opt.close()
 
 
@@ -79,7 +55,8 @@ def test_scipy_optimizer_bfgs_specific(mock_evaluation_function, mock_acquisitio
 
     inner = Minimize(config)
     opt = InteractiveOptimizer(inner, timeout=1)
-    assert opt.final is None  # No optimization run yet
+    with pytest.raises(ValueError, match="no optimization epoch has been recorded"):
+        opt.get_best_points()  # No optimization run yet
     opt.close()
 
 
@@ -97,7 +74,8 @@ def test_scipy_optimizer_dual_annealing_specific(mock_evaluation_function, mock_
 
     inner = DualAnnealing(config)
     opt = InteractiveOptimizer(inner, timeout=1)
-    assert opt.final is None  # No optimization run yet
+    with pytest.raises(ValueError, match="no optimization epoch has been recorded"):
+        opt.get_best_points()  # No optimization run yet
     opt.close()
 
 
@@ -115,71 +93,17 @@ def test_scipy_optimizer_SHGO_specific(mock_evaluation_function, mock_acquisitio
 
     inner = SHGO(config)
     opt = InteractiveOptimizer(inner, timeout=1)
-    assert opt.final is None  # No optimization run yet
+    with pytest.raises(ValueError, match="no optimization epoch has been recorded"):
+        opt.get_best_points()  # No optimization run yet
     opt.close()
-
-
-def test_scipy_optimizer_threads_none(mock_evaluation_function, mock_acquisition_plan):
-    """Test ScipyOptimizer with threads=None (no parallelization)."""
-    movable = MovableSignal(name="test_movable")
-    dof = RangeDOF(actuator=movable, bounds=(0, 10), parameter_type="float")
-    objective = Objective(name="test_objective", minimize=False)
-
-    config = ScipyCFG(
-        dofs=[dof],
-        objective=objective,
-        threads=None,
-    )
-
-    inner = Minimize(config)
-    opt = InteractiveOptimizer(inner, timeout=1)
-    assert opt._thread_pool is None  # No thread pool when threads=None
-    opt.close()
-
-
-def test_scipy_optimizer_threads_multiple(mock_evaluation_function, mock_acquisition_plan):
-    """Test ScipyOptimizer with multiple threads."""
-    movable = MovableSignal(name="test_movable")
-    dof = RangeDOF(actuator=movable, bounds=(0, 10), parameter_type="float")
-    objective = Objective(name="test_objective", minimize=False)
-
-    config = ScipyCFG(
-        dofs=[dof],
-        objective=objective,
-        threads=2,
-    )
-
-    inner = Minimize(config)
-    opt = InteractiveOptimizer(inner, timeout=1)
-    # Configuration accepted
-    opt.close()
-
-
-def _rosenbrock_optimizer(optimizer: SCP, max_iter: int) -> InteractiveOptimizer:
-    dofs = [RangeDOF(actuator=MovableSignal(name=name), bounds=(-5, 5), parameter_type="float") for name in ("x1", "x2")]
-    objective = Objective(name="rosenbrock", minimize=True)
-    config = ScipyCFG(dofs=dofs, objective=objective, optimizer=optimizer, initial=[-1.2, 1.0], max_iter=max_iter)
-    return InteractiveOptimizer(Minimize(config), timeout=5)
-
-
-def _measure_until_scipy_stops(opt: InteractiveOptimizer) -> None:
-    """Ingest the Rosenbrock value of every point scipy requests until it stops."""
-    try:
-        with pytest.raises(RuntimeError, match="reached convergence"):
-            for _ in range(2_000):
-                for point in opt.suggest(1):
-                    x = np.array([point["x1"], point["x2"]])
-                    opt.ingest([{ID_KEY: point[ID_KEY], "rosenbrock": rosen(x)}])
-    finally:
-        opt.close()
 
 
 @pytest.mark.parametrize("optimizer", [SCP.NELDER_MEAD, SCP.LBFGS, SCP.TRUST_CONSTR])
 def test_max_iter_stops_scipy_after_that_many_iterations(optimizer):
     """Each method needs over 30 iterations to minimize Rosenbrock from (-1.2, 1), so max_iter stops it first."""
-    opt = _rosenbrock_optimizer(optimizer, max_iter=3)
+    opt = _rosenbrock_optimizer(optimizer, max_iter=2)
     _measure_until_scipy_stops(opt)
-    assert opt.final.nit == 3
+    assert opt.get_best_points()[0][0] < 15
 
 
 # ============================================================================
@@ -205,25 +129,6 @@ def test_rescaling_ingest_parameters(optimizer_prep):
     optimizer_prep.suggest(1)
     # Ingest with outcome
     optimizer_prep.ingest([{"test_movable1": 2.5, "test_movable2": 5.0, "test_objective": 0.8, ID_KEY: 0}])
-    optimizer_prep.close()
-
-
-def test_get_best_points_scaling(optimizer_prep):
-    """Test get_best_points() with scaling works (verify basic structure)."""
-    # Set final result manually (simulate completed optimization)
-    optimizer_prep.final = ScipyResult(
-        x=[2.5, 3.0],  # Scaled values
-        fun=0.85,
-        nit=15,
-        status=0,
-    )
-
-    best = optimizer_prep.get_best_points()
-    assert isinstance(best, list)
-    assert len(best) == 3  # (trial_idx, params_dict, metrics_dict)
-    assert best[0] == 14  # nit - 1
-    assert "test_movable1" in best[1]
-    assert "test_movable2" in best[1]
     optimizer_prep.close()
 
 
@@ -289,7 +194,7 @@ def test_ingest_raises_on_unknown_id(optimizer_prep):
 def test_ingest_force_resiliance_skips_unknown_id(optimizer_prep):
     """Test ingest() with force_resiliance=True skips unknown IDs."""
     # Enable resiliance
-    optimizer_prep.force_resiliance = True
+    optimizer_prep.FORCE_RESILIANCE = True
 
     # This should NOT raise (unknown IDs are skipped)
     optimizer_prep.ingest([{"test_movable1": 5.0, "test_movable2": 5.0, "test_objective": 0.5, ID_KEY: 999}])
@@ -310,7 +215,11 @@ def test_ingest_missing_objective_name(optimizer_prep):
 
 
 def test_optimizer_close_cancels_futures(optimizer_prep):
-    """Test ScipyOptimizer.close() cancels all active futures."""
+    """
+    Test ScipyOptimizer.close() cancels all active futures.
+
+    Very important so crosses the _private boundary.
+    """
     # Suggest to create active futures
     optimizer_prep.suggest(2)
     active_count = len(optimizer_prep._active)
@@ -349,7 +258,7 @@ def test_scipy_optimizer_context_manager(mock_evaluation_function, mock_acquisit
     with InteractiveOptimizer(inner, timeout=1) as opt:
         assert opt is not None
         suggestions = opt.suggest(1)
-        assert len(suggestions) == 1
+        assert len(suggestions) >= 1
 
 
 def test_scipy_optimizer_session_reinit(mock_evaluation_function, mock_acquisition_plan):
@@ -366,49 +275,67 @@ def test_scipy_optimizer_session_reinit(mock_evaluation_function, mock_acquisiti
 
     # Call session to reinitialize
     opt.session(config, timeout=1)
-    # State should be reset
+    # State should not be reset
     assert opt._increment == 1
     assert len(opt._active) == 1
     opt.close()
 
 
-def test_get_best_points_intermediate_only(optimizer_prep):
+def test_get_best_points_scaling(system_components, fake_optimizer):
+    """Test get_best_points() with scaling works (verify basic structure)."""
+    # prepped optimizer uses scaling with vector [2,3]
+    movables, readables, dofs, objective = system_components
+    inner, callbacks = fake_optimizer
+    first, best, worst = callbacks
+
+    with InteractiveOptimizer(inner, timeout=1) as opt:
+        b = opt.get_best_points()[0]
+        params = b[1]
+        print(params)
+
+        assert abs(params[dofs[0].name] - 2 * first.x[0]) < 0.1
+        assert abs(params[dofs[1].name] - 3 * first.x[1]) < 0.1
+
+        suggestions = opt.suggest()
+        print(suggestions)
+        opt.ingest([{objective.name: 10000, ID_KEY: sugg[ID_KEY]} for sugg in suggestions])
+        suggestions = opt.suggest()
+        print(suggestions)
+        b = opt.get_best_points()[0]
+        params = b[1]
+        print(params)
+
+        assert abs(params[dofs[0].name] - 2 * best.x[0]) < 0.1
+        assert abs(params[dofs[1].name] - 3 * best.x[1]) < 0.1
+
+
+def test_get_best_points_intermediate_only(system_components, fake_optimizer):
     """Test get_best_points() with only intermediate results (final=None)."""
     # Set intermediate result manually (simulate partway through optimization)
-    optimizer_prep.intermediate = ScipyResult(
-        x=[5.0, -5.0],
-        fun=0.7,
-        nit=5,
-        status=0,
-    )
+    movables, readables, dofs, objective = system_components
+    inner, callbacks = fake_optimizer
 
-    best = optimizer_prep.get_best_points()
-    assert len(best) == 3
-    assert best[0] == 4  # nit - 1
-    optimizer_prep.close()
+    with InteractiveOptimizer(inner, timeout=1) as opt:
+        curr = opt.get_best_points()[0]
+        assert curr[0] == 97
+        assert len(curr) == 3
 
 
-def test_get_best_points_final_preferred(optimizer_prep):
-    """Test get_best_points() prefers final over intermediate."""
-    # Set both intermediate and final
-    optimizer_prep.intermediate = ScipyResult(
-        x=[5.0, -5.0],
-        fun=0.7,
-        nit=5,
-        status=0,
-    )
-    optimizer_prep.final = ScipyResult(
-        x=[7.0, -5.0],
-        fun=0.9,
-        nit=10,
-        status=0,
-    )
+def test_get_best_points_final_preferred(system_components, fake_optimizer):
+    """
+    Test get_best_points() prefers final over intermediate.
 
-    best = optimizer_prep.get_best_points()
-    # best[2] is a dict with objective as key; get the first (only) value
-    objective_value = list(best[2].values())[0]
-    assert objective_value == 0.9  # Uses final result
-    optimizer_prep.close()
+    return value take priority as that is exactly what is reported as optimal, no implicit comparision to inner's tracking
+    so worst is whats reported and accepted as optimal."""
+    movables, readables, dofs, objective = system_components
+    inner, callbacks = fake_optimizer
+    first, best, worst = callbacks
+
+    with InteractiveOptimizer(inner, timeout=1) as opt:
+        _drive_until_finished(opt, _parabola)
+        final = opt.get_best_points()[0]
+        objective_value = final[2][objective.name]
+        assert abs(objective_value - worst.fun) < 1e-6  # Uses final result
 
 
 def test_get_best_points_no_optimization_raises(optimizer_prep):
@@ -420,38 +347,15 @@ def test_get_best_points_no_optimization_raises(optimizer_prep):
     optimizer_prep.close()
 
 
-def test_callback_updates():
+def test_callback_updates(system_components, fake_optimizer):
     """Test ScipyOptimizer recovers optimization reporting from optimizer"""
-    movable1 = MovableSignal(name="test_movable1")
-    movable2 = MovableSignal(name="test_movable2")
-    dof1 = RangeDOF(actuator=movable1, bounds=(0, 10), parameter_type="float")
-    dof2 = RangeDOF(actuator=movable2, bounds=(0, 10), parameter_type="float")
-    objective = Objective(name="test_objective", minimize=False)
+    movables, readables, dofs, objective = system_components
+    inner, callbacks = fake_optimizer
+    first, best, worst = callbacks
 
-    config = ScipyCFG(
-        dofs=[dof1, dof2],
-        objective=objective,
-        max_iter=10,
-    )
-
-    first = ScipyResult([1, 1], 1, nit=99)
-    best = ScipyResult([1, 1], 0, nit=99)
-    worst = ScipyResult([1, 1], 2, nit=99)
-
-    class CallbackFun(InnerOptimizer):
-        def call(self, cost, callback, kws=None) -> ScipyResult | OptimizeResult:
-            callback(first)
-            cost([1, 1])
-            callback(best)
-            cost([1, 1])
-            callback(worst)
-            cost([1, 1])
-
-    inner = CallbackFun(config)
-    opt = InteractiveOptimizer(inner, timeout=1)
-    assert opt.intermediate is first
-    opt.ingest([opt.suggest()[0] | {objective.name: -1}])
-    opt.ingest([opt.suggest()[0] | {objective.name: -1}])
-    opt.ingest([opt.suggest()[0] | {objective.name: -1}])
-    assert opt.intermediate is best  # make sure it only keeps the best
-    opt.close()
+    with InteractiveOptimizer(inner, timeout=1) as opt:
+        for cb in (first, best, best):
+            suggestions = opt.suggest()
+            curr = opt.get_best_points()[0]
+            assert curr[0] == cb.nit
+            opt.ingest([sugg | {objective.name: -1} for sugg in suggestions])

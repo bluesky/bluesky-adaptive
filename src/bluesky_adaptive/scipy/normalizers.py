@@ -16,6 +16,7 @@ class ScipyResult:
     x: list[float | int]
     fun: float
     nit: int
+    ind: int = -1
     status: int = 2
 
 
