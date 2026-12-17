@@ -13,7 +13,7 @@ from bluesky.utils import MsgGenerator
 
 from .._agent import _BaseAgent
 from ..plan_stubs import navigate_to_best
-from ..plans import acquire_baseline, optimize, sample_suggestions
+from ..plans import acquire_baseline, optimize, optimize_in_run, sample_suggestions
 from ..protocols import (
     AcquisitionPlan,
     Actuator,
@@ -462,6 +462,32 @@ class Agent(_AxAgentMixin, _BaseAgent, Generic[TUid]):
         For complete examples, see :doc:`/tutorials/simple-experiment`.
         """
         yield from optimize(
+            self.to_optimization_problem(),
+            iterations=iterations,
+            n_points=n_points,
+            callbacks=self._callbacks,
+            metadata=self._metadata,
+            acquisition_plan_kwargs=acquisition_plan_kwargs,
+        )
+
+    def optimize_in_run(
+        self, iterations: int = 1, n_points: int = 1, *, acquisition_plan_kwargs: Mapping[str, Any] | None = None
+    ) -> MsgGenerator[None]:
+        """
+        Run :func:`bluesky_adaptive.plans.optimize_in_run` with the agent's callbacks and metadata (experimental).
+
+        The acquisition plan must not open runs; without one, ``list_scan_in_run`` acquires the points.
+
+        Parameters
+        ----------
+        iterations : int, optional
+            The number of iterations. Default is 1.
+        n_points : int, optional
+            The number of points per iteration. Default is 1.
+        acquisition_plan_kwargs : Mapping[str, Any] | None, optional
+            Keyword arguments for every acquisition of this call.
+        """
+        yield from optimize_in_run(
             self.to_optimization_problem(),
             iterations=iterations,
             n_points=n_points,

@@ -16,3 +16,5 @@ exclude_lines =
     if __name__ == '__main__':
     # Imports for type checkers only never run.
     if TYPE_CHECKING:
+    # Protocol method bodies are stubs that never run.
+    ^\s*\.\.\.\s*$
