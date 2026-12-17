@@ -16,8 +16,8 @@ class ScipyResult:
     x: list[float | int]
     fun: float
     nit: int
-    ind: int = -1
     status: int = 2
+    ind: int = -1
 
 
 class InnerOptimizer:

@@ -70,7 +70,7 @@ class InteractiveOptimizer(Optimizer):
             self.close()
 
         self.SUGGESTION_TIMEOUT = timeout
-        self._intermediate = self._final
+        self._intermediate, self._final = self._final, None
 
         self._scale: np.ndarray = np.broadcast_to(
             1.0 if config.rescale is None else config.rescale, len(config.dofs)
@@ -194,7 +194,8 @@ class InteractiveOptimizer(Optimizer):
         if result is None:
             raise ValueError("no optimization epoch has been recorded")
 
-        return [(result.nit, self._parametrize(result.x), {self._objective.name: result.fun})]
+        _id = result.nit or result.ind if result.ind == -1 else result.ind  # guard for synthetic optimals
+        return [(_id, self._parametrize(result.x), {self._objective.name: result.fun})]
 
     def close(self):
         """Clear out futures to allow cleanup of threads."""

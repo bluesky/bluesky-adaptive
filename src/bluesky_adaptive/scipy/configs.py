@@ -44,6 +44,7 @@ class RangeDOF:
     For examples with actuators, see :doc:`/tutorials/simple-experiment`.
     """
 
+    parameter: str | None = None
     actuator: Actuator | str | None = None
     bounds: tuple[float, float]
     parameter_type: Literal["float", "int"]
@@ -52,18 +53,23 @@ class RangeDOF:
 
     @property
     def name(self) -> str:
-        """The parameter name used internally by Ax."""
+        """The parameter name used internally by Scipy."""
         if isinstance(self.actuator, Actuator):
             param_name = self.actuator.name
         elif isinstance(self.actuator, str):
             param_name = self.actuator
         else:
-            param_name = cast(str, self.name)
+            param_name = cast(str, self.parameter)
         return param_name
 
     def to_scipy_bounds(self) -> Bounds:
         """Convert DOF to the Scipy equivalent Bounds."""
         return Bounds(lb=self.bounds[0], ub=self.bounds[1])
+
+    def __post_init__(self):
+        """Make sure parameter exists."""
+        if (self.parameter or self.actuator) is None:
+            raise ValueError("Degree of Freedom (DOF) must correspond to an actuator or abstract parameter")
 
 
 @dataclass(frozen=True, kw_only=True)
