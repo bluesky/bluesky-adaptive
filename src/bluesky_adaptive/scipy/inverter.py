@@ -90,7 +90,7 @@ class InteractiveOptimizer(Optimizer):
 
         self._t = Thread(target=mini_worker, name="optimizer")
         self._t.start()
-        if not self._thread_start.wait(timeout=self.POLL_TIMEOUT):
+        if not self._thread_start.wait(timeout=5 * self.POLL_TIMEOUT):
             raise self._thread_monitor.exception(timeout=self.POLL_TIMEOUT) or TimeoutError("thread failed to join in time")
 
         return self
