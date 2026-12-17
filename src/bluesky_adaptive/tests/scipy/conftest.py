@@ -90,7 +90,7 @@ def fake_optimizer(system_components):
     class CallbackFun(InnerOptimizer):
         def call(self, cost, callback, kws=None) -> ScipyResult | OptimizeResult:
             callback(first)
-            if kws and (workers := kws.get('workers')):
+            if kws and (workers := kws.get("workers")):
                 workers(cost, [[9 + x, 9 * x] for x in range(3)])
             else:
                 cost([9, 9])
@@ -104,7 +104,7 @@ def fake_optimizer(system_components):
 
 
 def _parabola(suggestion):
-    return 1 + .05 * (suggestion.get("test_movable1", 0) - 2)**2 + (suggestion.get("test_movable2", 0) - 1)**2
+    return 1 + 0.05 * (suggestion.get("test_movable1", 0) - 2) ** 2 + (suggestion.get("test_movable2", 0) - 1) ** 2
 
 
 def _drive_until_finished(opt, fun: Callable[[dict[str, Any]], float] = _parabola):
@@ -112,7 +112,7 @@ def _drive_until_finished(opt, fun: Callable[[dict[str, Any]], float] = _parabol
         if opt.should_stop()[0]:
             break
         suggestions = opt.suggest()
-        opt.ingest([{ID_KEY: sugg[ID_KEY], 'test_objective': fun(sugg)} for sugg in suggestions])
+        opt.ingest([{ID_KEY: sugg[ID_KEY], "test_objective": fun(sugg)} for sugg in suggestions])
 
 
 def _rosenbrock_optimizer(optimizer: SCP, max_iter: int) -> InteractiveOptimizer:
