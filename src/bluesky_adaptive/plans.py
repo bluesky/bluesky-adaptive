@@ -1,29 +1,33 @@
 """Bluesky plans for optimization."""
 
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from itertools import count
 from typing import Any, Literal, cast
 
+import bluesky.plan_stubs as bps
 import bluesky.plans as bp
 import bluesky.preprocessors as bpp
 from bluesky.protocols import Readable
-from bluesky.utils import Msg, MsgGenerator, plan
+from bluesky.utils import Msg, MsgGenerator, RequestAbort, RequestStop, plan
 
-from .plan_stubs import list_scan_in_run, read_step, seq_read
+from ._compat import call_in_thread
+from ._records import RunRecorder
+from .plan_stubs import list_scan_in_run, seq_read
 from .protocols import (
     ID_KEY,
     AcquisitionPlan,
     Actuator,
     CanRegisterSuggestions,
+    DocumentCallback,
     OptimizationProblem,
+    ReportsPoints,
     Sensor,
     SupportsStoppingCriteria,
     TrialFaultAware,
     TUid,
 )
 from .utils import (
-    InferredReadable,
     _maybe_checkpoint,
     _reject_child_run_messages,
     _unpack_for_list_scan,
@@ -36,10 +40,11 @@ from .utils import (
 logger = logging.getLogger(__name__)
 
 _DEFAULT_ACQUIRE_RUN_KEY: Literal["default_acquire"] = "default_acquire"
-SAMPLE_SUGGESTIONS_RUN_KEY: Literal["sample_suggestions"] = "sample_suggestions"
-OPTIMIZE_RUN_KEY: Literal["optimize"] = "optimize"
 OPTIMIZE_IN_RUN_KEY: Literal["optimize_in_run"] = "optimize_in_run"
-OPTIMIZE_IN_RUN_TRACKING_STREAM: Literal["optimization"] = "optimization"
+# Key under ``start["bluesky-adaptive"]`` of the suggestion IDs in scan order.
+ACQUISITION_ORDER_KEY: Literal["acquisition_order"] = "acquisition_order"
+# Key under the optimization run's ``start["bluesky-adaptive"]`` of the UID of the run ``optimize_in_run`` acquires in.
+ACQUISITION_RUN_UID_KEY: Literal["acquisition_run_uid"] = "acquisition_run_uid"
 
 
 @plan
@@ -55,9 +60,9 @@ def default_acquire(
     """
     Acquire data for optimization. Simply a list scan.
 
-    Includes ``"blop_suggestions"`` metadata containing the routed suggestions for
-    backwards compatibility and ``"blop_acquisition_order"`` containing IDs in actual scan order.
-    Use those IDs, rather than positions in ``suggestions``, to associate acquired rows.
+    Records the suggestion IDs in actual scan order as ``start["bluesky-adaptive"]["acquisition_order"]``.
+    Use those IDs, rather than positions in ``suggestions``, to associate acquired rows. For backwards
+    compatibility, ``"blop_acquisition_order"`` duplicates them and ``"blop_suggestions"`` holds the routed suggestions.
 
     Parameters
     ----------
@@ -96,13 +101,18 @@ def default_acquire(
             current_position = yield from seq_read(cast(Sequence[Readable], actuators))
         else:
             current_position = None
-        suggestions = route_suggestions(suggestions, starting_position=current_position)
+        suggestions = route_suggestions(
+            suggestions, starting_position=current_position, dimensions=[actuator.name for actuator in actuators]
+        )
 
+    acquisition_order = [suggestion[ID_KEY] for suggestion in suggestions]
     run_md = dict(md or {})
     run_md.update(
         {
+            # Top-level "blop_" keys are kept for back-compat; new keys go under "bluesky-adaptive".
             "blop_suggestions": suggestions,
-            "blop_acquisition_order": [suggestion[ID_KEY] for suggestion in suggestions],
+            "blop_acquisition_order": acquisition_order,
+            "bluesky-adaptive": {**run_md.get("bluesky-adaptive", {}), ACQUISITION_ORDER_KEY: acquisition_order},
             "run_key": _DEFAULT_ACQUIRE_RUN_KEY,
         }
     )
@@ -125,48 +135,34 @@ def default_acquire(
     )
 
 
-@plan
-def optimize_step(
+def _acquire_and_evaluate(
     optimization_problem: OptimizationProblem[TUid],
-    n_points: int = 1,
-    *args: Any,
-    **kwargs: Any,
-) -> MsgGenerator[tuple[TUid, Sequence[Mapping], Sequence[Mapping]]]:
-    """
-    Single step of the optimization loop.
+    suggestions: Sequence[Mapping],
+    acquisition_plan_kwargs: Mapping[str, Any],
+) -> MsgGenerator[tuple[TUid, Sequence[Mapping]]]:
+    """Acquire and evaluate suggestions, then validate the outcomes.
 
-    Parameters
-    ----------
-    optimization_problem : OptimizationProblem
-        The optimization problem to solve.
-    n_points : int, optional
-        The number of points to suggest.
-
-    Returns
-    -------
-    tuple[TUid, Sequence[Mapping], Sequence[Mapping]]
-        The acquisition UID, suggestions, and outcomes of the step.
+    Any failure marks the suggestions failed on a ``TrialFaultAware`` optimizer before it is re-raised.
     """
     if optimization_problem.acquisition_plan is None:
         acquisition_plan = cast(AcquisitionPlan[TUid], default_acquire)
     else:
         acquisition_plan = optimization_problem.acquisition_plan
     optimizer = optimization_problem.optimizer
-    actuators = optimization_problem.actuators
-    suggestions = optimizer.suggest(n_points)
-    _validate_suggestions(suggestions)
     try:
-        uid = yield from acquisition_plan(suggestions, actuators, optimization_problem.sensors, *args, **kwargs)
-        outcomes = optimization_problem.evaluation_function(uid, suggestions)
+        uid = yield from acquisition_plan(
+            suggestions, optimization_problem.actuators, optimization_problem.sensors, **acquisition_plan_kwargs
+        )
+        # A checkpoint here keeps the closed acquisition out of the replay window of the evaluation,
+        # whichever plan ran it; resuming evaluation then cannot replay its messages.
+        yield Msg("checkpoint")
+        outcomes = yield from call_in_thread(optimization_problem.evaluation_function, uid, suggestions)
+        _validate_outcomes(outcomes, suggestions)
     except Exception:
         if isinstance(optimizer, TrialFaultAware):
             optimizer.register_failures(suggestions)
         raise
-
-    _validate_outcomes(outcomes, suggestions)
-    optimizer.ingest(outcomes)
-
-    return uid, suggestions, outcomes
+    return uid, outcomes
 
 
 @plan
@@ -175,8 +171,10 @@ def optimize(
     iterations: int | None = 1,
     n_points: int = 1,
     checkpoint_interval: int | None = None,
-    readable_cache: dict[str, InferredReadable] | None = None,
-    **kwargs: Any,
+    *,
+    callbacks: Iterable[DocumentCallback] = (),
+    metadata: Mapping[str, Any] | None = None,
+    acquisition_plan_kwargs: Mapping[str, Any] | None = None,
 ) -> MsgGenerator[None]:
     """
     Solve the optimization problem.
@@ -195,11 +193,12 @@ def optimize(
         The number of iterations between optimizer checkpoints. If None, checkpoints
         will not be saved. Optimizer must implement the
         :class:`bluesky_adaptive.protocols.Checkpointable` protocol.
-    readable_cache: dict[str, InferredReadable] | None = None
-        Cache of readable objects to store the suggestions and outcomes as events.
-        If None, a new cache will be created.
-    **kwargs : Any
-        Additional keyword arguments to pass to the :func:`optimize_step` plan.
+    callbacks : Iterable[DocumentCallback], optional
+        Callbacks that receive the optimization run's documents.
+    metadata : Mapping[str, Any] | None, optional
+        Extra start document metadata for the optimization run. Keys the plan records take precedence.
+    acquisition_plan_kwargs : Mapping[str, Any] | None, optional
+        Keyword arguments passed to the acquisition plan on every acquisition of this call.
 
     Raises
     ------
@@ -211,53 +210,66 @@ def optimize(
     --------
     bluesky_adaptive.protocols.OptimizationProblem : The problem to solve.
     bluesky_adaptive.protocols.Checkpointable : The protocol for checkpointable objects.
-    optimize_step : The plan to execute a single step of the optimization.
     """
     optimizer = optimization_problem.optimizer
     if iterations is None and not isinstance(optimizer, SupportsStoppingCriteria):
         raise ValueError("iterations=None requires an optimizer that implements SupportsStoppingCriteria")
-
-    # Cache to track readables created from suggestions and outcomes
-    readable_cache = readable_cache or {}
-
-    _md = collect_optimization_metadata(optimization_problem)
-    _md.update(
-        {
+    recorder = RunRecorder(
+        callbacks=callbacks,
+        metadata={
+            **(metadata or {}),
+            **collect_optimization_metadata(optimization_problem, "optimize"),
             "plan_name": "optimize",
             "iterations": iterations,
             "n_points": n_points,
             "checkpoint_interval": checkpoint_interval,
-            "run_key": OPTIMIZE_RUN_KEY,
-        }
+        },
     )
-
-    # Encapsulate the optimization plan in a run decorator
-    @bpp.set_run_key_decorator(OPTIMIZE_RUN_KEY)
-    @bpp.run_decorator(md=_md)
-    def _optimize() -> MsgGenerator[None]:
-        iteration_indices = count() if iterations is None else range(iterations)
-        for i in iteration_indices:
-            # Perform a single step of the optimization
-            uid, suggestions, outcomes = yield from optimize_step(optimization_problem, n_points, **kwargs)
+    iteration = 0
+    suggestions: Sequence[Mapping] = []
+    try:
+        for iteration in count() if iterations is None else range(iterations):
+            suggestions = []  # a failing suggest() must not report the previous iteration's IDs
+            suggestions = yield from call_in_thread(optimizer.suggest, n_points)
+            _validate_suggestions(suggestions)
+            uid, outcomes = yield from _acquire_and_evaluate(
+                optimization_problem, suggestions, acquisition_plan_kwargs or {}
+            )
+            yield from call_in_thread(optimizer.ingest, outcomes)
+            # Recorded after ingesting, so that a failing callback cannot cost the optimizer an evaluated step.
+            if isinstance(optimizer, ReportsPoints):
+                if recorder.data_keys is None:
+                    recorder.data_keys = yield from call_in_thread(optimizer.describe_points)
+                points = yield from call_in_thread(optimizer.report_points, suggestions, outcomes)
+                recorder.record_points(iteration, uid, points)
+            else:
+                recorder.record(iteration, uid, suggestions, outcomes)
 
             if isinstance(optimizer, SupportsStoppingCriteria):
                 stop_now, stop_reason = optimizer.should_stop()
                 if stop_now:
-                    reason = stop_reason if stop_reason is not None else "No reason provided"
-                    logger.info(f"Global stopping triggered at iteration {i + 1}: {reason}")
+                    reason = f"Stopping criterion met at iteration {iteration}: {stop_reason or 'No reason provided'}"
+                    logger.info(reason)
+                    recorder.stop("success", reason)
                     return
 
-            # Read the optimization step into the Bluesky and emit events for each suggestion and outcome
-            yield from read_step(uid, suggestions, outcomes, iteration=i, readable_cache=readable_cache)
-
             # Possibly take a checkpoint of the optimizer state
-            _maybe_checkpoint(optimizer, checkpoint_interval, i)
+            _maybe_checkpoint(optimizer, checkpoint_interval, iteration)
 
             # Bluesky checkpoint for mid-optimization pauses
             yield Msg("checkpoint")
+    except BaseException as error:
+        recorder.stop_for(error, iteration, suggestions)
+        raise
+    recorder.stop()
 
-    # Start the optimization run
-    return (yield from _optimize())
+
+def _close_run_for(error: Exception) -> MsgGenerator[None]:
+    """Close the open run with the exit status that :func:`bluesky.preprocessors.run_wrapper` gives ``error``."""
+    if isinstance(error, RequestStop | RequestAbort):
+        yield from bps.close_run(exit_status=error.exit_status)
+    else:
+        yield from bps.close_run(exit_status="fail", reason=str(error))
 
 
 @plan
@@ -266,10 +278,12 @@ def optimize_in_run(
     iterations: int = 1,
     n_points: int = 1,
     checkpoint_interval: int | None = None,
-    readable_cache: dict[str, InferredReadable] | None = None,
-    **kwargs: Any,
+    *,
+    callbacks: Iterable[DocumentCallback] = (),
+    metadata: Mapping[str, Any] | None = None,
+    acquisition_plan_kwargs: Mapping[str, Any] | None = None,
 ) -> MsgGenerator[None]:
-    """Solve an optimization problem by evaluating acquisition documents inside one run.
+    """Solve an optimization problem by acquiring every suggestion inside one Bluesky run.
 
     .. warning::
 
@@ -288,26 +302,24 @@ def optimize_in_run(
         The number of iterations between optimizer checkpoints. If None, checkpoints
         will not be saved. Optimizer must implement the
         :class:`bluesky_adaptive.protocols.Checkpointable` protocol.
-    readable_cache: dict[str, InferredReadable] | None = None
-        Cache of readable objects to store the suggestions and outcomes as optimization events.
-        If None, a new cache will be created.
-    **kwargs : Any
-        Additional keyword arguments to pass to the acquisition plan.
+    callbacks : Iterable[DocumentCallback], optional
+        Callbacks that receive the optimization run's documents.
+    metadata : Mapping[str, Any] | None, optional
+        Extra start document metadata for the optimization run. Keys the plan records take precedence.
+    acquisition_plan_kwargs : Mapping[str, Any] | None, optional
+        Keyword arguments passed to the acquisition plan on every acquisition of this call.
     """
-    _md = collect_optimization_metadata(optimization_problem)
-    _md.update(
-        {
-            "plan_name": "optimize_in_run",
-            "iterations": iterations,
-            "n_points": n_points,
-            "checkpoint_interval": checkpoint_interval,
-            "run_key": OPTIMIZE_IN_RUN_KEY,
-            "optimization_stream": OPTIMIZE_IN_RUN_TRACKING_STREAM,
-        }
-    )
-    readable_cache = readable_cache or {}
+    optimization_md = {
+        **collect_optimization_metadata(optimization_problem, "optimize_in_run"),
+        "plan_name": "optimize_in_run",
+        "iterations": iterations,
+        "n_points": n_points,
+        "checkpoint_interval": checkpoint_interval,
+    }
+    plan_kwargs = acquisition_plan_kwargs or {}
 
     optimizer = optimization_problem.optimizer
+    reporter = optimizer if isinstance(optimizer, ReportsPoints) else None
     actuators = optimization_problem.actuators
     acquisition_plan = (
         cast(AcquisitionPlan[TUid], list_scan_in_run)
@@ -315,43 +327,69 @@ def optimize_in_run(
         else optimization_problem.acquisition_plan
     )
 
+    def _optimize(acquisition_run_uid: str) -> MsgGenerator[None]:
+        recorder = RunRecorder(
+            callbacks=callbacks,
+            metadata={
+                **(metadata or {}),
+                **optimization_md,
+                "bluesky-adaptive": {
+                    **optimization_md["bluesky-adaptive"],
+                    ACQUISITION_RUN_UID_KEY: acquisition_run_uid,
+                },
+            },
+        )
+        iteration = 0
+        suggestions: Sequence[Mapping] = []
+        try:
+            for iteration in range(iterations):
+                suggestions = []  # a failing suggest() must not report the previous iteration's IDs
+                suggestions = yield from call_in_thread(optimizer.suggest, n_points)
+                _validate_suggestions(suggestions)
+                try:
+                    uid = yield from _reject_child_run_messages(
+                        acquisition_plan(suggestions, actuators, optimization_problem.sensors, **plan_kwargs)
+                    )
+                    outcomes = yield from call_in_thread(optimization_problem.evaluation_function, uid, suggestions)
+                    _validate_outcomes(outcomes, suggestions)
+                except Exception:
+                    if isinstance(optimizer, TrialFaultAware):
+                        # TODO: Is it possible to be more fine-grained than this?
+                        # Some suggestions may have been acquired/evaluated without issue.
+                        optimizer.register_failures(suggestions)
+                    raise
+
+                yield from call_in_thread(optimizer.ingest, outcomes)
+                # Recorded after ingesting, so that a failing callback cannot cost the optimizer an evaluated step.
+                if reporter is not None:
+                    if recorder.data_keys is None:
+                        recorder.data_keys = yield from call_in_thread(reporter.describe_points)
+                    points = yield from call_in_thread(reporter.report_points, suggestions, outcomes)
+                    recorder.record_points(iteration, uid, points)
+                else:
+                    recorder.record(iteration, uid, suggestions, outcomes)
+
+                if isinstance(optimizer, SupportsStoppingCriteria):
+                    stop_now, stop_reason = optimizer.should_stop()
+                    if stop_now:
+                        reason = f"Stopping criterion met at iteration {iteration}: {stop_reason or 'No reason provided'}"
+                        logger.info(reason)
+                        recorder.stop("success", reason)
+                        return
+
+                _maybe_checkpoint(optimizer, checkpoint_interval, iteration)
+        except BaseException as error:
+            recorder.stop_for(error, iteration, suggestions)
+            raise
+        recorder.stop()
+
     @bpp.set_run_key_decorator(OPTIMIZE_IN_RUN_KEY)
-    @bpp.run_decorator(md=_md)
     def _optimize_in_run() -> MsgGenerator[None]:
-        for i in range(iterations):
-            suggestions = optimizer.suggest(n_points)
-            _validate_suggestions(suggestions)
-            try:
-                uid = yield from _reject_child_run_messages(
-                    acquisition_plan(suggestions, actuators, optimization_problem.sensors, **kwargs)
-                )
-                outcomes = optimization_problem.evaluation_function(uid, suggestions)
-                _validate_outcomes(outcomes, suggestions)
-            except Exception:
-                if isinstance(optimizer, TrialFaultAware):
-                    # TODO: Is it possible to be more fine-grained than this?
-                    # Some suggestions may have been acquired/evaluated without issue.
-                    optimizer.register_failures(suggestions)
-                raise
-
-            optimizer.ingest(outcomes)
-            yield from read_step(
-                uid,
-                suggestions,
-                outcomes,
-                iteration=i,
-                readable_cache=readable_cache,
-                stream_name=OPTIMIZE_IN_RUN_TRACKING_STREAM,
-            )
-
-            if isinstance(optimizer, SupportsStoppingCriteria):
-                stop_now, stop_reason = optimizer.should_stop()
-                if stop_now:
-                    reason = stop_reason if stop_reason is not None else "No reason provided"
-                    logger.info(f"Global stopping triggered at iteration {i + 1}: {reason}")
-                    return
-
-            _maybe_checkpoint(optimizer, checkpoint_interval, i)
+        # Not run_wrapper: the wrapped plan could not see the run UID, which the optimization run records.
+        acquisition_run_uid = yield from bps.open_run({"plan_name": "optimize_in_run", "run_key": OPTIMIZE_IN_RUN_KEY})
+        yield from bpp.contingency_wrapper(
+            _optimize(acquisition_run_uid), except_plan=_close_run_for, else_plan=bps.close_run
+        )
 
     return (yield from _optimize_in_run())
 
@@ -360,8 +398,10 @@ def optimize_in_run(
 def sample_suggestions(
     optimization_problem: OptimizationProblem[TUid],
     suggestions: Sequence[Mapping],
-    readable_cache: dict[str, InferredReadable] | None = None,
-    **kwargs: Any,
+    *,
+    callbacks: Iterable[DocumentCallback] = (),
+    metadata: Mapping[str, Any] | None = None,
+    acquisition_plan_kwargs: Mapping[str, Any] | None = None,
 ) -> MsgGenerator[tuple[TUid, Sequence[Mapping], Sequence[Mapping]]]:
     """
     Evaluate specific parameter combinations.
@@ -380,10 +420,12 @@ def sample_suggestions(
         - Optimizer suggestions (with "_id" keys from suggest())
         - Manual points (without "_id", requires CanRegisterSuggestions protocol)
 
-    readable_cache : dict[str, InferredReadable] | None
-        Cache for storing suggestions/outcomes as events.
-    **kwargs : Any
-        Additional arguments for acquisition plan.
+    callbacks : Iterable[DocumentCallback], optional
+        Callbacks that receive the optimization run's documents.
+    metadata : Mapping[str, Any] | None, optional
+        Extra start document metadata for the optimization run. Keys the plan records take precedence.
+    acquisition_plan_kwargs : Mapping[str, Any] | None, optional
+        Keyword arguments passed to the acquisition plan.
 
     Returns
     -------
@@ -397,11 +439,12 @@ def sample_suggestions(
     Raises
     ------
     ValueError
-        If suggestions lack "_id" and optimizer doesn't implement CanRegisterSuggestions.
+        If suggestions lack "_id" and optimizer doesn't implement CanRegisterSuggestions, if their "_id" values are
+        not unique and hashable, or if the outcomes do not carry the same "_id" values.
 
     See Also
     --------
-    optimize_step : Standard optimizer-driven step.
+    optimize : Standard optimizer-driven loop.
     bluesky_adaptive.protocols.CanRegisterSuggestions : Protocol for manual suggestions.
     """
     # Ensure the suggestions have an ID_KEY or register them with the optimizer
@@ -415,44 +458,42 @@ def sample_suggestions(
         )
     elif isinstance(optimization_problem.optimizer, CanRegisterSuggestions):
         suggestions = optimization_problem.optimizer.register_suggestions(suggestions)
+    _validate_suggestions(suggestions)
 
-    # Collect the metadata for the run
-    _md = collect_optimization_metadata(optimization_problem)
-    _md.update(
-        {
+    recorder = RunRecorder(
+        callbacks=callbacks,
+        metadata={
+            **(metadata or {}),
+            **collect_optimization_metadata(optimization_problem, "sample_suggestions"),
             "plan_name": "sample_suggestions",
             "suggestions": suggestions,
-            "run_key": SAMPLE_SUGGESTIONS_RUN_KEY,
-        }
+        },
     )
-
-    @bpp.set_run_key_decorator(SAMPLE_SUGGESTIONS_RUN_KEY)
-    @bpp.run_decorator(md=_md)
-    def _inner_sample_suggestions() -> MsgGenerator[tuple[TUid, Sequence[Mapping], Sequence[Mapping]]]:
-
-        # Acquire data, evaluate, and ingest outcomes
-        if optimization_problem.acquisition_plan is None:
-            acquisition_plan = cast(AcquisitionPlan[TUid], default_acquire)
+    try:
+        uid, outcomes = yield from _acquire_and_evaluate(optimization_problem, suggestions, acquisition_plan_kwargs or {})
+        optimizer = optimization_problem.optimizer
+        yield from call_in_thread(optimizer.ingest, outcomes)
+        # Recorded after ingesting, so that a failing callback cannot cost the optimizer the evaluated points.
+        if isinstance(optimizer, ReportsPoints):
+            recorder.data_keys = yield from call_in_thread(optimizer.describe_points)
+            points = yield from call_in_thread(optimizer.report_points, suggestions, outcomes)
+            recorder.record_points(-1, uid, points)
         else:
-            acquisition_plan = optimization_problem.acquisition_plan
-        uid = yield from acquisition_plan(
-            suggestions, optimization_problem.actuators, optimization_problem.sensors, **kwargs
-        )
-        outcomes = optimization_problem.evaluation_function(uid, suggestions)
-        optimization_problem.optimizer.ingest(outcomes)
-
-        # Emit a Bluesky event
-        yield from read_step(uid, suggestions, outcomes, readable_cache=readable_cache or {})
-
-        return uid, suggestions, outcomes
-
-    return (yield from _inner_sample_suggestions())
+            recorder.record(-1, uid, suggestions, outcomes)
+    except BaseException as error:
+        recorder.stop_for(error, -1, suggestions)
+        raise
+    recorder.stop()
+    return uid, suggestions, outcomes
 
 
 def acquire_baseline(
     optimization_problem: OptimizationProblem[TUid],
     parameterization: Mapping[str, Any] | None = None,
-    **kwargs: Any,
+    *,
+    callbacks: Iterable[DocumentCallback] = (),
+    metadata: Mapping[str, Any] | None = None,
+    acquisition_plan_kwargs: Mapping[str, Any] | None = None,
 ) -> MsgGenerator[None]:
     """
     Acquire a baseline reading. Useful for relative outcome constraints.
@@ -463,6 +504,12 @@ def acquire_baseline(
         The optimization problem to solve.
     parameterization : dict[str, Any] | None = None
         Move the DOFs to the given parameterization, if provided.
+    callbacks : Iterable[DocumentCallback], optional
+        Callbacks that receive the optimization run's documents.
+    metadata : Mapping[str, Any] | None, optional
+        Extra start document metadata for the optimization run. Keys the plan records take precedence.
+    acquisition_plan_kwargs : Mapping[str, Any] | None, optional
+        Keyword arguments passed to the acquisition plan.
 
     See Also
     --------
@@ -484,7 +531,33 @@ def acquire_baseline(
         acquisition_plan = cast(AcquisitionPlan[TUid], default_acquire)
     else:
         acquisition_plan = optimization_problem.acquisition_plan
-    uid = yield from acquisition_plan([parameterization_copy], actuators, optimization_problem.sensors, **kwargs)
-    outcome = optimization_problem.evaluation_function(uid, [parameterization_copy])[0]
-    data = {**outcome, **parameterization_copy}
-    optimizer.ingest([data])
+    points = [parameterization_copy]
+    recorder = RunRecorder(
+        callbacks=callbacks,
+        metadata={
+            **(metadata or {}),
+            **collect_optimization_metadata(optimization_problem, "acquire_baseline"),
+            "plan_name": "acquire_baseline",
+            "suggestions": points,
+        },
+    )
+    # The baseline becomes a trial only when it is ingested, so no failures are registered.
+    try:
+        uid = yield from acquisition_plan(points, actuators, optimization_problem.sensors, **(acquisition_plan_kwargs or {}))
+        # A checkpoint here keeps the closed acquisition out of the replay window of the evaluation,
+        # whichever plan ran it; resuming evaluation then cannot replay its messages.
+        yield Msg("checkpoint")
+        outcomes = yield from call_in_thread(optimization_problem.evaluation_function, uid, points)
+        _validate_outcomes(outcomes, points)
+        yield from call_in_thread(optimizer.ingest, [{**outcomes[0], **parameterization_copy}])
+        # Recorded after ingesting, so that a failing callback cannot cost the optimizer the baseline.
+        if isinstance(optimizer, ReportsPoints):
+            recorder.data_keys = yield from call_in_thread(optimizer.describe_points)
+            reported = yield from call_in_thread(optimizer.report_points, points, outcomes)
+            recorder.record_points(-1, uid, reported)
+        else:
+            recorder.record(-1, uid, points, outcomes)
+    except BaseException as error:
+        recorder.stop_for(error, -1, points)
+        raise
+    recorder.stop()

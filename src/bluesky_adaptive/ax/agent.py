@@ -4,19 +4,16 @@ import logging
 from collections.abc import Mapping, Sequence
 from typing import Any, Generic, cast
 
-import bluesky.preprocessors as bpp
 from ax import Client, TOutcome, TParameterization
 from ax.analysis.plotly.surface.contour import ContourPlot
 from ax.core.analysis_card import AnalysisCardBase
 from ax.core.types import TParamValue
 from ax.global_stopping.strategies.base import BaseGlobalStoppingStrategy
-from bluesky.callbacks import CallbackBase
 from bluesky.utils import MsgGenerator
 
-from ..callbacks.logger import OptimizationLogger
-from ..callbacks.router import OptimizationCallbackRouter
+from .._agent import _BaseAgent
 from ..plan_stubs import navigate_to_best
-from ..plans import acquire_baseline, optimize, sample_suggestions
+from ..plans import acquire_baseline, optimize, optimize_in_run, sample_suggestions
 from ..protocols import (
     AcquisitionPlan,
     Actuator,
@@ -25,7 +22,6 @@ from ..protocols import (
     Sensor,
     TUid,
 )
-from ..utils import InferredReadable
 from .dof import DOF, DOFConstraint
 from .objective import Objective, OutcomeConstraint, ScalarizedObjective, to_ax_objective_str
 from .optimizer import AxOptimizer
@@ -201,7 +197,7 @@ class _AxAgentMixin:
         self._optimizer.reconfigure_search_space({dof.parameter_name: update for dof, update in dof_mappings.items()})
 
 
-class Agent(_AxAgentMixin, Generic[TUid]):
+class Agent(_AxAgentMixin, _BaseAgent, Generic[TUid]):
     """
     An interface that uses Ax as the backend for optimization and experiment tracking.
 
@@ -231,6 +227,10 @@ class Agent(_AxAgentMixin, Generic[TUid]):
         The path to the checkpoint file to save the optimizer's state to.
     stopping_strategy : BaseGlobalStoppingStrategy | None, optional
         A stopping strategy that decides when/if optimization should halt early.
+    optimization_uid : str | None, optional
+        Identifier of the optimization. If None, a new UUID4 is generated.
+    metadata : Mapping[str, Any] | None, optional
+        Extra start document metadata for optimization runs.
     **kwargs : Any
         Additional keyword arguments to configure the Ax experiment.
 
@@ -262,6 +262,8 @@ class Agent(_AxAgentMixin, Generic[TUid]):
         outcome_constraints: Sequence[OutcomeConstraint] | None = None,
         checkpoint_path: str | None = None,
         stopping_strategy: BaseGlobalStoppingStrategy | None = None,
+        optimization_uid: str | None = None,
+        metadata: Mapping[str, Any] | None = None,
         **kwargs: Any,
     ):
         if any(isinstance(dof.actuator, str) for dof in dofs):
@@ -284,9 +286,7 @@ class Agent(_AxAgentMixin, Generic[TUid]):
             stopping_strategy=stopping_strategy,
             **kwargs,
         )
-        self._readable_cache: dict[str, InferredReadable] = {}
-        self._callbacks: list[CallbackBase] = [OptimizationLogger()]
-        self._callback_router = OptimizationCallbackRouter(self._callbacks)
+        super().__init__(optimization_uid=optimization_uid, metadata=metadata)
 
     @classmethod
     def from_checkpoint(
@@ -296,6 +296,8 @@ class Agent(_AxAgentMixin, Generic[TUid]):
         sensors: Sequence[Sensor],
         evaluation_function: EvaluationFunction[TUid],
         acquisition_plan: AcquisitionPlan[TUid] | None = None,
+        optimization_uid: str | None = None,
+        metadata: Mapping[str, Any] | None = None,
     ) -> "Agent[TUid]":
         """
         Load an agent from the optimizer's checkpoint file.
@@ -318,6 +320,10 @@ class Agent(_AxAgentMixin, Generic[TUid]):
             A callable that uses an acquisition identifier to retrieve acquired data and produce outcomes.
         acquisition_plan: AcquisitionPlan, optional
             A Bluesky plan to acquire data from the beamline. If not provided, a default plan will be used.
+        optimization_uid : str | None, optional
+            Identifier of the optimization to continue. If None, a new UUID4 is generated.
+        metadata : Mapping[str, Any] | None, optional
+            Extra start document metadata for optimization runs.
         """
         instance = object.__new__(cls)
         instance._optimizer = AxOptimizer.from_checkpoint(checkpoint_path)
@@ -325,56 +331,9 @@ class Agent(_AxAgentMixin, Generic[TUid]):
         instance._sensors = sensors
         instance._evaluation_function = evaluation_function
         instance._acquisition_plan = acquisition_plan
-        instance._readable_cache = {}
-        instance._callbacks = [OptimizationLogger()]
-        instance._callback_router = OptimizationCallbackRouter(instance._callbacks)
+        _BaseAgent.__init__(instance, optimization_uid=optimization_uid, metadata=metadata)
 
         return instance
-
-    @property
-    def callbacks(self) -> list[CallbackBase]:
-        """The list of active optimization callbacks.
-
-        Callbacks in this list receive documents from ``"optimize"`` and
-        ``"sample_suggestions"`` runs. The default list contains an
-        :class:`~bluesky_adaptive.callbacks.logger.OptimizationLogger`.
-
-        The list can be mutated directly, or use :meth:`subscribe` /
-        :meth:`unsubscribe` for convenience.
-        """
-        return self._callbacks
-
-    def subscribe(self, callback: CallbackBase) -> None:
-        """Subscribe a callback to receive optimization run documents.
-
-        Parameters
-        ----------
-        callback : CallbackBase
-            A Bluesky callback instance.
-
-        Raises
-        ------
-        ValueError
-            If *callback* is already subscribed.
-        """
-        if callback in self._callbacks:
-            raise ValueError(f"Callback {callback!r} is already subscribed.")
-        self._callbacks.append(callback)
-
-    def unsubscribe(self, callback: CallbackBase) -> None:
-        """Unsubscribe a previously subscribed callback.
-
-        Parameters
-        ----------
-        callback : CallbackBase
-            The callback instance to remove.
-
-        Raises
-        ------
-        ValueError
-            If *callback* is not subscribed.
-        """
-        self._callbacks.remove(callback)
 
     @property
     def sensors(self) -> Sequence[Sensor]:
@@ -420,9 +379,12 @@ class Agent(_AxAgentMixin, Generic[TUid]):
             sensors=self.sensors,
             evaluation_function=self.evaluation_function,
             acquisition_plan=self.acquisition_plan,
+            optimization_uid=self._optimization_uid,
         )
 
-    def acquire_baseline(self, parameterization: dict[str, Any] | None = None) -> MsgGenerator[None]:
+    def acquire_baseline(
+        self, parameterization: dict[str, Any] | None = None, *, acquisition_plan_kwargs: Mapping[str, Any] | None = None
+    ) -> MsgGenerator[None]:
         """
         Acquire a baseline reading for reference.
 
@@ -434,6 +396,8 @@ class Agent(_AxAgentMixin, Generic[TUid]):
         parameterization : dict[str, Any] | None, optional
             The DOF values to move to before acquiring baseline. If None, acquires
             at current positions.
+        acquisition_plan_kwargs : Mapping[str, Any] | None, optional
+            Keyword arguments passed to the acquisition plan.
 
         Yields
         ------
@@ -444,9 +408,17 @@ class Agent(_AxAgentMixin, Generic[TUid]):
         --------
         bluesky_adaptive.plans.acquire_baseline : The underlying Bluesky plan.
         """
-        yield from acquire_baseline(self.to_optimization_problem(), parameterization=parameterization)
+        yield from acquire_baseline(
+            self.to_optimization_problem(),
+            parameterization=parameterization,
+            callbacks=self._callbacks,
+            metadata=self._metadata,
+            acquisition_plan_kwargs=acquisition_plan_kwargs,
+        )
 
-    def optimize(self, iterations: int | None = 1, n_points: int = 1) -> MsgGenerator[None]:
+    def optimize(
+        self, iterations: int | None = 1, n_points: int = 1, *, acquisition_plan_kwargs: Mapping[str, Any] | None = None
+    ) -> MsgGenerator[None]:
         """
         Run Bayesian optimization.
 
@@ -463,6 +435,8 @@ class Agent(_AxAgentMixin, Generic[TUid]):
         n_points : int, optional
             The number of points to evaluate per iteration. Default is 1. Higher values
             enable batch optimization but may reduce optimization efficiency per iteration.
+        acquisition_plan_kwargs : Mapping[str, Any] | None, optional
+            Keyword arguments passed to the acquisition plan on every acquisition of this call.
 
         Yields
         ------
@@ -487,19 +461,43 @@ class Agent(_AxAgentMixin, Generic[TUid]):
 
         For complete examples, see :doc:`/tutorials/simple-experiment`.
         """
-        optimize_plan = optimize(
-            self.to_optimization_problem(), iterations=iterations, n_points=n_points, readable_cache=self._readable_cache
+        yield from optimize(
+            self.to_optimization_problem(),
+            iterations=iterations,
+            n_points=n_points,
+            callbacks=self._callbacks,
+            metadata=self._metadata,
+            acquisition_plan_kwargs=acquisition_plan_kwargs,
         )
-        if self._callbacks:
-            optimize_plan = bpp.subs_wrapper(
-                optimize_plan,
-                self._callback_router,
-            )
 
-        yield from optimize_plan
+    def optimize_in_run(
+        self, iterations: int = 1, n_points: int = 1, *, acquisition_plan_kwargs: Mapping[str, Any] | None = None
+    ) -> MsgGenerator[None]:
+        """
+        Run :func:`bluesky_adaptive.plans.optimize_in_run` with the agent's callbacks and metadata (experimental).
+
+        The acquisition plan must not open runs; without one, ``list_scan_in_run`` acquires the points.
+
+        Parameters
+        ----------
+        iterations : int, optional
+            The number of iterations. Default is 1.
+        n_points : int, optional
+            The number of points per iteration. Default is 1.
+        acquisition_plan_kwargs : Mapping[str, Any] | None, optional
+            Keyword arguments for every acquisition of this call.
+        """
+        yield from optimize_in_run(
+            self.to_optimization_problem(),
+            iterations=iterations,
+            n_points=n_points,
+            callbacks=self._callbacks,
+            metadata=self._metadata,
+            acquisition_plan_kwargs=acquisition_plan_kwargs,
+        )
 
     def sample_suggestions(
-        self, suggestions: Sequence[Mapping]
+        self, suggestions: Sequence[Mapping], *, acquisition_plan_kwargs: Mapping[str, Any] | None = None
     ) -> MsgGenerator[tuple[TUid, Sequence[Mapping], Sequence[Mapping]]]:
         """
         Evaluate specific parameter combinations.
@@ -511,6 +509,8 @@ class Agent(_AxAgentMixin, Generic[TUid]):
         ----------
         suggestions : Sequence[Mapping]
             Either optimizer suggestions (with "_id") or manual points (without "_id").
+        acquisition_plan_kwargs : Mapping[str, Any] | None, optional
+            Keyword arguments passed to the acquisition plan.
 
         Returns
         -------
@@ -522,16 +522,15 @@ class Agent(_AxAgentMixin, Generic[TUid]):
         suggest : Get optimizer suggestions.
         optimize : Run full optimization loop.
         """
-        sample_suggestions_plan = sample_suggestions(
-            self.to_optimization_problem(), suggestions=suggestions, readable_cache=self._readable_cache
-        )
-        if self._callbacks:
-            sample_suggestions_plan = bpp.subs_wrapper(
-                sample_suggestions_plan,
-                self._callback_router,
+        return (
+            yield from sample_suggestions(
+                self.to_optimization_problem(),
+                suggestions=suggestions,
+                callbacks=self._callbacks,
+                metadata=self._metadata,
+                acquisition_plan_kwargs=acquisition_plan_kwargs,
             )
-
-        return (yield from sample_suggestions_plan)
+        )
 
     def navigate_to_best(self, parameterization: Mapping | None = None) -> MsgGenerator[None]:
         """

@@ -1,11 +1,13 @@
 """Protocols that bridge between optimizer backends and Bluesky."""
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+import uuid
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import Any, Generic, Literal, Protocol, TypeVar, runtime_checkable
 
 from bluesky.protocols import EventCollectable, EventPageCollectable, Flyable, HasName, Movable, Readable
 from bluesky.utils import MsgGenerator, plan
+from event_model import DataKey
 
 
 @runtime_checkable
@@ -25,6 +27,8 @@ class MovableHasName(Movable, HasName, Protocol):
 ID_KEY: Literal["_id"] = "_id"
 Actuator = MovableHasName | Flyable
 Sensor = Readable | EventCollectable | EventPageCollectable
+DocumentCallback = Callable[[str, dict[str, Any]], Any]
+"""A Bluesky document callback, e.g. a :class:`bluesky.callbacks.CallbackBase` instance."""
 
 TActuator = TypeVar("TActuator")
 """Actuator generic type"""
@@ -53,15 +57,22 @@ class CanRegisterSuggestions(Protocol):
         """
         Register the suggestions with the optimizer.
 
+        Suggestions already registered with the optimizer are returned unchanged.
+
         Parameters
         ----------
         suggestions: Sequence[Mapping]
-            The suggestions to register. The "_id" key is optional and will be overwritten if present.
+            The suggestions to register.
 
         Returns
         -------
         Sequence[Mapping]
-            The suggestions with an "_id" key added.
+            The suggestions, each with an "_id" key.
+
+        Raises
+        ------
+        ValueError
+            If a suggestion cannot be registered.
         """
         ...
 
@@ -122,6 +133,55 @@ class Checkpointable(Protocol):
 
 
 @runtime_checkable
+class ReportsPoints(Protocol):
+    """An optimizer that reports evaluated points as structured parameters and outcomes."""
+
+    def describe_points(self) -> dict[str, DataKey]:
+        """
+        Describe every parameter and outcome field that :meth:`report_points` reports.
+
+        Returns
+        -------
+        dict[str, DataKey]
+            The data key of each field, keyed by field name.
+        """
+        ...
+
+    def report_points(
+        self, suggestions: Sequence[Mapping], outcomes: Sequence[Mapping]
+    ) -> Sequence[tuple[Any, Mapping, Mapping]]:
+        """
+        Report the parameters and outcomes of evaluated points, whether or not they have been ingested.
+
+        Parameters
+        ----------
+        suggestions : Sequence[Mapping]
+            The evaluated suggestions, each with an ``"_id"``.
+        outcomes : Sequence[Mapping]
+            Their outcomes, matched to the suggestions by ``"_id"``.
+
+        Returns
+        -------
+        Sequence[tuple[Any, Mapping, Mapping]]
+            For each suggestion, in order, a tuple of:
+              - the ``"_id"``
+              - its parameters
+              - its outcomes
+        """
+        ...
+
+
+@runtime_checkable
+class HasMetadata(Protocol):
+    """An optimizer with metadata to record in the start document of its optimization runs."""
+
+    @property
+    def metadata(self) -> Mapping[str, Any]:
+        """JSON-serializable metadata, read when each optimization run starts."""
+        ...
+
+
+@runtime_checkable
 class Optimizer(Protocol):
     """
     A minimal optimizer interface for optimization.
@@ -129,6 +189,9 @@ class Optimizer(Protocol):
     This protocol defines the interface for optimizers in Bluesky Adaptive. Most users will use
     the built-in :class:`bluesky_adaptive.ax.optimizer.AxOptimizer`, which provides Bayesian optimization
     via Ax. Custom implementations are only needed for specialized optimization algorithms.
+
+    The optimization plans and the Queue Server runner call ``suggest`` and ``ingest`` in a worker
+    thread, so they may block without stalling the RunEngine or the runner's event loop.
 
     See Also
     --------
@@ -204,7 +267,10 @@ class EvaluationFunction(Protocol[_TUid_contra]):
 
     Notes
     -----
-    The evaluation function is called after data acquisition to compute outcomes.
+    The evaluation function is called in a worker thread after data acquisition
+    to compute outcomes, with the uid and suggestions passed positionally, so its
+    parameters may have any names. Give blocking data access a timeout: a callback that
+    has already started can continue running after the RunEngine aborts a plan.
     It uses the uid returned by the acquisition plan to retrieve or identify
     the relevant data and associate each acquired row with a suggestion by its
     ``"_id"``. The uid type is evaluator-defined; it may be a Bluesky run UID,
@@ -216,7 +282,7 @@ class EvaluationFunction(Protocol[_TUid_contra]):
     :doc:`/tutorials/simple-experiment`
     """
 
-    def __call__(self, uid: _TUid_contra, suggestions: Sequence[Mapping]) -> Sequence[Mapping]:
+    def __call__(self, uid: _TUid_contra, suggestions: Sequence[Mapping], /) -> Sequence[Mapping]:
         """
         Evaluate the acquired data and produce outcomes.
 
@@ -247,8 +313,9 @@ class AcquisitionPlan(Protocol[_TUid_co]):
     This protocol defines how to acquire data from the beamline. Most users will use
     the default :func:`bluesky_adaptive.plans.default_acquire` plan, which performs a list scan
     in its own Bluesky run, or :func:`bluesky_adaptive.plan_stubs.list_scan_in_run`, which performs
-    a list scan inside an already-open optimization run. Custom implementations are only
-    needed for specialized acquisition strategies (e.g., fly scans, complex detector configurations).
+    a list scan inside the already-open run of :func:`bluesky_adaptive.plans.optimize_in_run`. Custom
+    implementations are only needed for specialized acquisition strategies (e.g., fly scans, complex detector
+    configurations).
 
     See Also
     --------
@@ -270,6 +337,7 @@ class AcquisitionPlan(Protocol[_TUid_co]):
         suggestions: Sequence[Mapping],
         actuators: Sequence[Actuator],
         sensors: Sequence[Sensor] | None = None,
+        *,
         md: Mapping[str, Any] | None = None,
     ) -> MsgGenerator[_TUid_co]:
         """
@@ -291,7 +359,9 @@ class AcquisitionPlan(Protocol[_TUid_co]):
         sensors: Sequence[Sensor], optional
             The sensors that produce data to evaluate.
         md : Mapping[str, Any] | None, optional
-            Metadata to attach to the start document
+            Metadata to attach to the start document. Deprecated: Bluesky Adaptive passes it only from
+            ``acquisition_plan_kwargs``, and acquisition plans own the metadata of the runs they open. It will be
+            removed from this protocol in a future major version; plans may keep accepting it.
 
         Returns
         -------
@@ -321,6 +391,7 @@ class BaseOptimizationProblem(Generic[TActuator, TSensor, TUid, TPlan]):
     sensors: Sequence[TSensor]
     evaluation_function: EvaluationFunction[TUid]
     acquisition_plan: TPlan | None = None
+    optimization_uid: str = field(default_factory=lambda: str(uuid.uuid4()), kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -345,6 +416,9 @@ class OptimizationProblem(BaseOptimizationProblem[Actuator, Sensor, TUid, Acquis
         A callable that uses an acquisition UID to retrieve acquired data and produce outcomes.
     acquisition_plan: AcquisitionPlan[TUid], optional
         A Bluesky plan to acquire data from the beamline. If not provided, a default plan will be used.
+    optimization_uid: str, optional
+        Identifier of the optimization, recorded as ``start["bluesky-adaptive"]["optimization_uid"]`` in optimization
+        runs. If not provided, a new UUID4 is generated.
 
     See Also
     --------
@@ -376,12 +450,16 @@ class QueueserverOptimizationProblem(BaseOptimizationProblem[str, str, str, str]
     sensors: Sequence[str]
         Names of objects that can produce data to acquire data from the beamline using the Bluesky RunEngine.
     evaluation_function: EvaluationFunction[str]
-        A callable that uses a Bluesky run UID to retrieve acquired data and produce outcomes.
+        Called with the queue item UID of each submitted plan right after submission. It waits until the data
+        it needs is available (for example, by polling ``history_get()`` until the item's entry lists its
+        ``run_uids``), raises if the acquisition failed, and returns outcomes.
     acquisition_plan: str, optional
         The name of a Bluesky plan to acquire data. If not provided, a default plan name will be used.
         The plan must match the arguments of :class:`AcquisitionPlan`.
     acquisition_plan_kwargs: Mapping[str, Any], optional
         Additional plan arguments to pass to the Bluesky plan.
+    optimization_uid: str, optional
+        Identifier of the optimization. If not provided, a new UUID4 is generated.
 
     See Also
     --------

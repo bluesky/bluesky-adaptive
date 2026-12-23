@@ -46,10 +46,9 @@ flowchart
         bridge -->|writes| tiled
     end
 
-    agent["Bluesky Adaptive QueueserverAgent<br/>(suggests points, listens for completions, evaluates data)"]
+    agent["Bluesky Adaptive QueueserverAgent<br/>(suggests points, submits plans, evaluates data)"]
 
     agent -->|submit plans via REManagerAPI| rem
-    zmqp -->|document stream| agent
     tiled -->|read data| agent
 ```
 
@@ -59,8 +58,7 @@ flowchart
 1. The RE Manager executes the plan (moves motors, reads detectors)
 1. Bluesky documents are published via ZMQ to the proxy
 1. The ZMQ-Tiled bridge persists documents to the Tiled server (using [bluesky-tiled-plugins](https://blueskyproject.io/bluesky-tiled-plugins)'s `TiledWriter` callback)
-1. The agent's ZMQ listener detects plan completion
-1. The agent's evaluation function reads results from Tiled and computes objectives
+1. The evaluation function receives the queue item UID immediately after submission, waits until a run carrying it as `queue_server.queue_item_uid` appears in Tiled with its stop document, and computes objectives
 1. The optimizer ingests outcomes and suggests the next point
 
 ## Prerequisites
@@ -89,21 +87,19 @@ You should see all services in a "healthy" or "running" state. The services expo
 | Service | Port | Purpose |
 |---------|------|---------|
 | RE Manager | 60615 | ZMQ control channel (REManagerAPI connects here) |
-| ZMQ Proxy (out) | 5578 | Document stream (agent listens for plan completions) |
+| ZMQ Proxy (out) | 5578 | Document stream (the ZMQ-Tiled bridge subscribes here) |
 | Tiled | 8000 | Data access (evaluation function reads results) |
 | Redis | 6379 | Internal message broker for queueserver |
 
 Once the containers are up, proceed with the tutorial below.
 
 ```{code-cell} ipython3
-import time
-
-from bluesky.callbacks.zmq import RemoteDispatcher
 from bluesky_queueserver_api.zmq import REManagerAPI
 
 RM = REManagerAPI(zmq_control_addr="tcp://localhost:60615")
 RM.environment_open()
 RM.wait_for_idle(timeout=30)
+RM.queue_autostart(True)
 status = RM.status()
 print(f"RE Manager state: {status['manager_state']}")
 print(f"Worker environment exists: {status['worker_environment_exists']}")
@@ -158,8 +154,14 @@ def default_acquire(suggestions, actuators, sensors, *, md=None):
         plan_args.append(values)
 
     # This plan scans the input sequence in order. Plans that reorder points must
-    # construct this ID list after reordering.
-    _md = {"blop_suggestions": suggestions, "blop_acquisition_order": [s["_id"] for s in suggestions]}
+    # construct this ID list after reordering. TiledRunPoller reads it from
+    # start["bluesky-adaptive"]["acquisition_order"].
+    acquisition_order = [s["_id"] for s in suggestions]
+    _md = {
+        "blop_suggestions": suggestions,
+        "blop_acquisition_order": acquisition_order,
+        "bluesky-adaptive": {"acquisition_order": acquisition_order},
+    }
     if md:
         _md.update(md)
 
@@ -170,7 +172,7 @@ Key points:
 
 - `is_re_worker_active()` gates code that should only run inside the queueserver worker
 - The ZMQ publisher sends all run documents to the proxy for external consumption
-- `default_acquire` is a simple plan that wraps Bluesky's `list_scan` — it moves actuators to each suggested position and reads sensors
+- `default_acquire` is a simple plan that wraps Bluesky's `list_scan` — it moves actuators to each suggested position, reads sensors, and records the suggestion IDs in scan order as `start["bluesky-adaptive"]["acquisition_order"]`, like Bluesky Adaptive's own `default_acquire`
 
 ## Connecting to Tiled
 
@@ -205,66 +207,24 @@ sensors = ["himmel_det"]
 
 ## Writing the Evaluation Function
 
-The evaluation function is called each time a plan completes. Its general contract accepts a uid and a sequence of suggestion mappings, and returns a sequence of outcome mappings. This evaluator uses `blop_acquisition_order` to align detector values with IDs. The queueserver runner uses the Bluesky run UID, so this evaluator types `uid` as `str` before looking up the run in Tiled. Each outcome must contain the objective value(s) and an `_id` from that acquisition order.
+The runner calls the evaluation function in a background thread right after it submits each plan. It passes the plan's queue item UID, which the RE Manager returns when the plan is added to the queue, as `uid`, together with the submitted suggestions. The evaluation function returns a sequence of outcome mappings; each must contain the objective value(s) and an `_id`.
 
-Because the agent and the ZMQ-Tiled bridge are separate subscribers to the same ZMQ stream, there is a race condition: the agent may receive the stop document before the bridge has finished writing data to Tiled. The evaluation function should poll Tiled until both the run and the detector data are available.
+Because the plan may still be queued or running when the evaluation function is called, the evaluation function owns waiting for the data, selecting the run, and detecting failures. bluesky-queueserver 0.0.26 and newer record the queue item UID in the start document of every run the item opens, as `start["queue_server"]["queue_item_uid"]`. `TiledQueueItemRuns.resolve` searches Tiled for those runs, waits until the item's run has a stop document, and returns the run's UID; it raises if the run did not succeed or the item ended without opening a run. With an older RE Manager, poll `RM.history_get()` until the item's entry appears instead, then look up the runs listed in its `result["run_uids"]`. Keep the wait bounded: `agent.stop()` takes effect only after the in-flight evaluation returns, and `resolve` raises `TimeoutError` if the run has no stop document `timeout` seconds after the item finished.
+
+The rest of the evaluation function comes from the evaluation helpers, so the only tutorial-specific code is `himmelblau`, which computes the objective from one suggestion's data. `per_run` passes the run UID from `resolve` on to `per_suggestion`, which fetches the run's data with `TiledRunPoller`, applies `himmelblau` to each suggestion's row, and sets each outcome's `_id`. `TiledRunPoller` keys the run's `"primary"` rows by suggestion ID using `start["bluesky-adaptive"]["acquisition_order"]`, which the remote `default_acquire` records.
 
 ```{code-cell} ipython3
-from collections.abc import Mapping, Sequence
-
-import numpy as np
-from tiled.client.container import Container
+from bluesky_adaptive.evaluation import per_run, per_suggestion
+from bluesky_adaptive.evaluation.tiled import TiledQueueItemRuns, TiledRunPoller
 
 
-class HimmelblauEvaluation:
-    """Reads detector data from Tiled and computes the Himmelblau objective."""
+def himmelblau(data):
+    """Computes the Himmelblau objective from one suggestion's row of the "primary" stream."""
+    return {"himmelblau": float(data["himmel_det"])}
 
-    def __init__(self, tiled_client: Container, timeout: float = 30.0, poll_interval: float = 0.5):
-        self.tiled_client = tiled_client
-        self.timeout = timeout
-        self.poll_interval = poll_interval
 
-    def _wait_for_run(self, uid: str):
-        """Poll Tiled until the run with the given UID is available."""
-        deadline = time.time() + self.timeout
-        while time.time() < deadline:
-            try:
-                return self.tiled_client[uid]
-            except KeyError:
-                time.sleep(self.poll_interval)
-        raise TimeoutError(
-            f"Run '{uid}' not found in Tiled after {self.timeout}s. "
-            "The ZMQ-Tiled bridge may not be running."
-        )
-
-    def _wait_for_detector_data(self, run, path: str):
-        """Poll Tiled until the detector data path is readable."""
-        deadline = time.time() + self.timeout
-        while time.time() < deadline:
-            try:
-                return run[path].read()
-            except KeyError:
-                time.sleep(self.poll_interval)
-        raise TimeoutError(
-            f"Data path '{path}' for run '{run.metadata['start']['uid']}' was not readable after {self.timeout}s. "
-            "The ZMQ-Tiled bridge may still be writing the run."
-        )
-
-    def __call__(self, uid: str, suggestions: Sequence[Mapping]) -> Sequence[Mapping]:
-        run = self._wait_for_run(uid)
-
-        # Read the detector values from the primary data stream
-        himmel_values = self._wait_for_detector_data(run, "primary/himmel_det")
-
-        acquisition_order = run.metadata["start"]["blop_acquisition_order"]
-        outcomes = []
-        for idx, suggestion_id in enumerate(acquisition_order):
-            outcomes.append({
-                "_id": suggestion_id,
-                "himmelblau": float(himmel_values[idx]),
-            })
-
-        return outcomes
+queue_item_runs = TiledQueueItemRuns(RM, tiled_client)
+evaluation_function = per_run(per_suggestion(himmelblau, TiledRunPoller(tiled_client)), queue_item_runs.resolve)
 ```
 
 ## Creating the Queueserver Agent
@@ -272,19 +232,15 @@ class HimmelblauEvaluation:
 Now we bring everything together. The `QueueserverAgent` needs:
 
 - `re_manager_api`: how to communicate with the queueserver (submit plans, check status)
-- `document_dispatcher`: a `RemoteDispatcher` that subscribes to the Bluesky document stream
 - The DOFs, objectives, sensors, and evaluation function
 
 ```{code-cell} ipython3
-document_dispatcher = RemoteDispatcher(("localhost", 5578))
-
 agent = QueueserverAgent(
     re_manager_api=RM,
-    document_dispatcher=document_dispatcher,
     sensors=sensors,
     dofs=dofs,
     objectives=objectives,
-    evaluation_function=HimmelblauEvaluation(tiled_client),
+    evaluation_function=evaluation_function,
     acquisition_plan="default_acquire",
 )
 ```
@@ -292,14 +248,16 @@ agent = QueueserverAgent(
 ```{note}
 The `re_manager_api` argument also accepts an HTTP-based client
 (`bluesky_queueserver_api.http.REManagerAPI`) for deployments that expose the
-queueserver over HTTP rather than ZMQ. Construct the `RemoteDispatcher` with
-whatever arguments your document stream requires, such as a ZMQ address or
-message prefix.
+queueserver over HTTP rather than ZMQ.
+```
+
+```{note}
+If the plan opens several runs, such as a dark run before the measurement run, pass a `run_filter` that selects the measurement run, for example `TiledQueueItemRuns(RM, tiled_client, run_filter=lambda start: not start.get("dark_frame"))`.
 ```
 
 ## Running the Optimization
 
-The `run()` method is **non-blocking** — it submits the first plan and returns immediately. The agent reacts asynchronously to plan completions via ZMQ callbacks.
+The `run()` method is **non-blocking** — it submits the first plan and returns immediately. A background thread submits plans and calls the evaluation function, which waits for the data in Tiled.
 
 ```{code-cell} ipython3
 future = agent.run(iterations=10, n_points=1)
@@ -314,7 +272,7 @@ print(f"Iterations completed : {result.iterations_completed}")
 print(f"Points per iteration : {result.num_points}")
 print(f"Total acquisitions   : {len(result.uids)}")
 print()
-print("Run UIDs:")
+print("Queue item UIDs:")
 for uid in result.uids:
     print(f"  {uid}")
 ```
@@ -353,8 +311,8 @@ docker compose down
 
 - **Distributed architecture**: The queueserver separates experiment execution from optimization logic, connected via ZMQ and Tiled
 - **String-based device references**: Since devices live in the remote process, DOFs, sensors, and plans are referenced by name
-- **Asynchronous operation**: `agent.run()` is non-blocking; the agent reacts to events via ZMQ callbacks
-- **Evaluation function**: Reads from Tiled (not direct device access) to compute objectives after each plan completes
+- **Asynchronous operation**: `agent.run()` is non-blocking; a background thread submits plans and calls the evaluation function, which waits for data in Tiled
+- **Evaluation function**: `TiledQueueItemRuns`, `TiledRunPoller`, `per_run`, and `per_suggestion` read each plan's data from Tiled (not direct device access), so you only write the objective for one suggestion's data
 
 ## Next Steps
 

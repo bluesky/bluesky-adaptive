@@ -3,6 +3,7 @@ from collections.abc import Callable
 import numpy as np
 import pandas as pd
 import pytest
+import torch
 from bluesky.run_engine import RunEngine
 from xopt.generators.bayesian import ExpectedImprovementGenerator
 from xopt.generators.random import RandomGenerator
@@ -182,6 +183,54 @@ def test_xopt_optimizer_register_failures():
     assert all(suggestion["_id"] not in optimizer._params_by_id for suggestion in suggestions)
 
 
+def test_xopt_optimizer_register_suggestions_registers_only_new_points():
+    vocs = VOCS(variables={"x": [0.0, 1.0]}, objectives={"y": "MINIMIZE"})
+    optimizer = _random_optimizer(vocs)
+    suggestions = optimizer.suggest(num_points=2)
+
+    registered = optimizer.register_suggestions([{"x": 0.1}, suggestions[0], {"x": 0.2, "_id": "A"}, suggestions[1]])
+
+    assert registered == [{"_id": 2, "x": 0.1}, suggestions[0], {"x": 0.2, "_id": "A"}, suggestions[1]]
+    assert len(optimizer.generator.data) == 4
+
+
+def test_xopt_optimizer_register_suggestions_adopted_integer_id_is_not_reissued():
+    vocs = VOCS(variables={"x": [0.0, 1.0]}, objectives={"y": "MINIMIZE"})
+    optimizer = _random_optimizer(vocs)
+
+    optimizer.register_suggestions([{"x": 0.3, "_id": 50}])
+
+    assert optimizer.register_suggestions([{"x": 0.4}]) == [{"_id": 51, "x": 0.4}]
+
+
+def _edited_parameters(optimizer, suggestion):
+    return {**suggestion, "x": suggestion["x"] + 1.0}
+
+
+def _with_outcomes(optimizer, suggestion):
+    optimizer.ingest([{"_id": suggestion["_id"], "y": 1.0}])
+    return suggestion
+
+
+def _marked_failed(optimizer, suggestion):
+    optimizer.register_failures([suggestion])
+    return suggestion
+
+
+@pytest.mark.parametrize("make_suggestion", [_edited_parameters, _with_outcomes, _marked_failed])
+def test_xopt_optimizer_register_suggestions_rejects_ids_not_awaiting_results(make_suggestion):
+    vocs = VOCS(variables={"x": [0.0, 1.0]}, objectives={"y": "MINIMIZE"})
+    optimizer = _random_optimizer(vocs)
+    suggestion = make_suggestion(optimizer, optimizer.suggest(num_points=1)[0])
+
+    with pytest.raises(ValueError):
+        optimizer.register_suggestions([{"x": 0.5}, suggestion])
+
+    # The valid manual point before the rejected one must not be registered.
+    assert len(optimizer.generator.data) == 1
+    assert optimizer.register_suggestions([{"x": 0.5}]) == [{"_id": 1, "x": 0.5}]
+
+
 def test_xopt_optimizer_checkpoint_roundtrip(tmp_path):
     vocs = VOCS(variables={"x": [0.0, 1.0]}, objectives={"y": "MINIMIZE"})
     checkpoint_path = tmp_path / "xopt_optimizer.pkl"
@@ -203,6 +252,34 @@ def test_xopt_optimizer_checkpoint_no_path():
 
     with pytest.raises(ValueError):
         optimizer.checkpoint()
+
+
+def test_xopt_optimizer_checkpoint_restores_fitted_bayesian_model(tmp_path):
+    vocs = VOCS(variables={"x": [0.0, 1.0]}, objectives={"y": "MINIMIZE"})
+    checkpoint_path = tmp_path / "xopt_bo.json"
+    optimizer = _bo_optimizer(vocs, checkpoint_path=str(checkpoint_path))
+    optimizer.ingest(
+        [
+            {"x": 0.0, "y": (0.0 - 0.25) ** 2},
+            {"x": 0.5, "y": (0.5 - 0.25) ** 2},
+            {"x": 1.0, "y": (1.0 - 0.25) ** 2},
+        ]
+    )
+    suggestion = optimizer.suggest(1)[0]
+    x_val = float(suggestion["x"])
+    optimizer.ingest([{"_id": suggestion["_id"], "y": (x_val - 0.25) ** 2}])
+    assert isinstance(optimizer.generator.model, torch.nn.Module)
+
+    optimizer.checkpoint()
+
+    recovered = XoptOptimizer.from_checkpoint(str(checkpoint_path))
+    assert isinstance(recovered.generator.model, torch.nn.Module)
+    assert recovered.generator.data is not None
+    assert len(recovered.generator.data) == len(optimizer.generator.data)
+    best_points = recovered.get_best_points()
+    assert len(best_points) == 1
+    assert float(best_points[0][2]["y"]) <= (0.0 - 0.25) ** 2
+    recovered.suggest(1)
 
 
 def test_xopt_optimizer_get_best_points_single_objective_minimize(optimizer_factory: Callable[[VOCS], XoptOptimizer]):
@@ -313,6 +390,40 @@ def test_xopt_optimizer_get_best_points_empty_without_data():
     optimizer = _random_optimizer(vocs)
 
     assert optimizer.get_best_points() == []
+
+
+@pytest.mark.parametrize(
+    "objectives",
+    [{"y": "MINIMIZE"}, {"y1": "MINIMIZE", "y2": "MAXIMIZE"}],
+    ids=["single-objective", "multi-objective"],
+)
+def test_xopt_optimizer_get_best_points_empty_with_only_pending_and_failed(objectives):
+    vocs = VOCS(variables={"x": [0.0, 1.0]}, objectives=objectives)
+    optimizer = _random_optimizer(vocs)
+    suggestions = optimizer.suggest(num_points=3)
+    optimizer.register_failures([suggestions[0]])
+
+    assert optimizer.get_best_points() == []
+
+
+def test_xopt_optimizer_get_best_points_single_objective_skips_pending_and_failed():
+    vocs = VOCS(variables={"x": [0.0, 1.0]}, objectives={"y": "MINIMIZE"})
+    optimizer = _random_optimizer(vocs)
+    suggestions = optimizer.suggest(num_points=4)
+    optimizer.ingest([{"_id": suggestions[0]["_id"], "y": 3.0}, {"_id": suggestions[1]["_id"], "y": 2.0}])
+    optimizer.register_failures([suggestions[2]])
+
+    assert optimizer.get_best_points() == [(suggestions[1]["_id"], {"x": suggestions[1]["x"]}, {"y": 2.0})]
+
+
+def test_xopt_optimizer_get_best_points_multi_objective_skips_pending_and_failed():
+    vocs = VOCS(variables={"x": [0.0, 1.0]}, objectives={"y1": "MINIMIZE", "y2": "MAXIMIZE"})
+    optimizer = _random_optimizer(vocs)
+    suggestions = optimizer.suggest(num_points=3)
+    optimizer.ingest([{"_id": suggestions[0]["_id"], "y1": 1.0, "y2": 2.0}])
+    optimizer.register_failures([suggestions[1]])
+
+    assert optimizer.get_best_points() == [(suggestions[0]["_id"], {"x": suggestions[0]["x"]}, {"y1": 1.0, "y2": 2.0})]
 
 
 def test_xopt_optimizer_get_best_points_includes_observables():

@@ -3,8 +3,9 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 import pytest
 from ax import Client
+from bluesky import plan_stubs as bps
 from bluesky.callbacks import CallbackBase
-from bluesky.callbacks.zmq import RemoteDispatcher
+from bluesky.run_engine import RunEngine
 
 from bluesky_adaptive.ax.agent import Agent
 from bluesky_adaptive.ax.dof import ChoiceDOF, DOFConstraint, RangeDOF
@@ -24,11 +25,6 @@ def mock_evaluation_function():
 @pytest.fixture(scope="function")
 def mock_acquisition_plan():
     return MagicMock(spec=AcquisitionPlan)
-
-
-@pytest.fixture(scope="function")
-def mock_document_dispatcher():
-    return MagicMock(spec=RemoteDispatcher)
 
 
 def test_agent_init(mock_evaluation_function, mock_acquisition_plan):
@@ -430,6 +426,65 @@ def test_from_checkpoint_has_default_callbacks(mock_evaluation_function, tmp_pat
     )
     assert len(restored.callbacks) == 1
     assert isinstance(restored.callbacks[0], OptimizationLogger)
+
+
+def test_agent_optimization_runs_share_optimization_uid(agent):
+    """Optimization runs started by an agent, or from its problems, record the agent's optimization UID."""
+
+    def acquisition_plan(suggestions, actuators, sensors=None, md=None):
+        yield from bps.null()
+        return "uid"
+
+    agent._acquisition_plan = acquisition_plan
+    agent.evaluation_function.side_effect = lambda _uid, suggestions: [
+        {"_id": suggestion["_id"], "obj": 1.0} for suggestion in suggestions
+    ]
+    agent.callbacks.clear()
+    agent_documents = []
+    agent.subscribe(lambda name, doc: agent_documents.append((name, doc)))
+    RE = RunEngine({})
+
+    RE(agent.acquire_baseline({"x1": 1.0}))
+    RE(agent.optimize(1))
+    RE(agent.sample_suggestions([{"x1": 2.0}]))
+    RE(agent.optimize_in_run())
+
+    starts = [doc for name, doc in agent_documents if name == "start"]
+    assert [doc["plan_name"] for doc in starts] == ["acquire_baseline", "optimize", "sample_suggestions", "optimize_in_run"]
+    assert {doc["bluesky-adaptive"]["optimization_uid"] for doc in starts} == {agent.optimization_uid}
+
+
+def test_agent_metadata_reaches_later_optimization_runs(mock_evaluation_function):
+    """Agent metadata reaches the start documents of later optimization runs, without changing earlier ones."""
+
+    def acquisition_plan(suggestions, actuators, sensors=None, md=None):
+        yield from bps.null()
+        return "uid"
+
+    agent = Agent(
+        sensors=[],
+        dofs=[RangeDOF(name="x1", bounds=(0, 10), parameter_type="float")],
+        objectives=[Objective(name="obj", minimize=False)],
+        evaluation_function=mock_evaluation_function,
+        acquisition_plan=acquisition_plan,
+        metadata={"tiled_access_tags": ["proposal-1"]},
+    )
+    mock_evaluation_function.side_effect = lambda _uid, suggestions: [
+        {"_id": suggestion["_id"], "obj": 1.0} for suggestion in suggestions
+    ]
+    agent.callbacks.clear()
+    documents = []
+    agent.subscribe(lambda name, doc: documents.append((name, doc)))
+    RE = RunEngine({})
+
+    RE(agent.acquire_baseline({"x1": 1.0}))
+    RE(agent.optimize(1))
+    agent.metadata["tiled_access_tags"].append("proposal-2")
+    RE(agent.sample_suggestions([{"x1": 2.0}]))
+
+    starts = [doc for name, doc in documents if name == "start"]
+    assert [doc["plan_name"] for doc in starts] == ["acquire_baseline", "optimize", "sample_suggestions"]
+    assert [doc["tiled_access_tags"] for doc in starts] == [["proposal-1"], ["proposal-1"], ["proposal-1", "proposal-2"]]
 
 
 def test_agent_get_best_points_single_objective(mock_evaluation_function):

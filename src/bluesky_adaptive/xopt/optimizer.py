@@ -9,6 +9,7 @@ from typing import Any
 import pandas as pd
 from xopt import VOCS
 from xopt.generator import Generator
+from xopt.pydantic import orjson_dumps_except_root
 from xopt.vocs import FeasibilityError, random_inputs, select_best
 
 from ..protocols import ID_KEY, CanRegisterSuggestions, Checkpointable, Optimizer, TrialFaultAware
@@ -126,21 +127,85 @@ class XoptOptimizer(Optimizer, Checkpointable, CanRegisterSuggestions, TrialFaul
         return self.register_suggestions(suggestions)
 
     def register_suggestions(self, suggestions: Sequence[Mapping]) -> Sequence[Mapping]:
-        """Register external suggestions with the optimizer."""
+        """
+        Register external suggestions with the optimizer.
+
+        Suggestions without an "_id" get the next ID. Registered suggestions still awaiting outcomes are returned
+        unchanged; an unknown "_id" is registered as given.
+
+        Raises
+        ------
+        ValueError
+            If an "_id" already has outcomes or was marked failed, or its parameters differ from those registered.
+            No suggestions are registered.
+        """
+        if any(ID_KEY in suggestion for suggestion in suggestions):
+            self._validate_suggestion_ids(suggestions)
+
         # Attach stable Bluesky Adaptive trial IDs and cache suggested parameterizations by ID.
-        registered: list[dict] = []
+        registered: list[Mapping] = []
+        new_rows: list[dict] = []
         for suggestion in suggestions:
-            trial_id = self._next_id
-            self._next_id += 1
-
             params = {name: suggestion[name] for name in self.vocs.variable_names if name in suggestion}
+            if ID_KEY in suggestion:
+                trial_id = _normalize_trial_id(suggestion[ID_KEY])
+                if trial_id in self._params_by_id:
+                    registered.append(suggestion)
+                    continue
+                # Keep generated IDs from colliding with a user-supplied integer ID.
+                if isinstance(trial_id, int):
+                    self._next_id = max(self._next_id, trial_id + 1)
+                row = dict(suggestion)
+            else:
+                trial_id = self._next_id
+                self._next_id += 1
+                row = {ID_KEY: trial_id, **suggestion}
             self._params_by_id[trial_id] = params
-            registered.append({ID_KEY: trial_id, **suggestion})
+            registered.append(row)
+            new_rows.append(row)
 
-        # add the registered suggestions to the generator's data
-        self._generator.ingest(registered)
+        # add the newly registered suggestions to the generator's data
+        if new_rows:
+            self._generator.ingest(new_rows)
 
         return registered
+
+    def _validate_suggestion_ids(self, suggestions: Sequence[Mapping]) -> None:
+        """Reject "_id"s that already have outcomes, were marked failed, or have different parameters."""
+        recorded_ids: set[int | str] = set()
+        completed_ids: set[int | str] = set()
+        data = self._generator.data
+        if isinstance(data, pd.DataFrame) and ID_KEY in data.columns:
+            output_names = [name for name in self.vocs.output_names if name in data.columns]
+            has_outcomes = data[output_names].notna().to_numpy().any(axis=1)
+            for raw_trial_id, completed in zip(data[ID_KEY], has_outcomes, strict=True):
+                trial_id = _normalize_trial_id(raw_trial_id)
+                recorded_ids.add(trial_id)
+                if completed:
+                    completed_ids.add(trial_id)
+
+        for suggestion in suggestions:
+            if ID_KEY not in suggestion:
+                continue
+            trial_id = _normalize_trial_id(suggestion[ID_KEY])
+            if trial_id in completed_ids:
+                raise ValueError(
+                    f"Suggestion {suggestion} has '{ID_KEY}' {trial_id!r}, which already has outcomes. "
+                    f"Remove '{ID_KEY}' to register it under a new ID."
+                )
+            if trial_id in self._params_by_id:
+                params = {name: suggestion[name] for name in self.vocs.variable_names if name in suggestion}
+                if params != self._params_by_id[trial_id]:
+                    raise ValueError(
+                        f"Suggestion {suggestion} does not match the parameters registered under '{ID_KEY}' "
+                        f"{trial_id!r}: {self._params_by_id[trial_id]}. Remove '{ID_KEY}' to register it under a new ID."
+                    )
+            elif trial_id in recorded_ids:
+                # register_failures drops the ID from _params_by_id but its row stays in the generator data.
+                raise ValueError(
+                    f"Suggestion {suggestion} has '{ID_KEY}' {trial_id!r}, which was marked failed. "
+                    f"Remove '{ID_KEY}' to register it under a new ID."
+                )
 
     def ingest(self, points: Sequence[Mapping]) -> None:
         """Ingest outcomes into the optimizer."""
@@ -206,8 +271,47 @@ class XoptOptimizer(Optimizer, Checkpointable, CanRegisterSuggestions, TrialFaul
             if trial_id is not None:
                 self._params_by_id.pop(trial_id, None)
 
+    def _measured_rows(self, data: pd.DataFrame) -> pd.DataFrame:
+        """
+        Rows of the generator data that hold measured outcomes.
+
+        Pending suggestions (registered without outcomes) and failed trials (``register_failures`` keeps their rows
+        without outcomes) are excluded.
+
+        Parameters
+        ----------
+        data : pd.DataFrame
+            Generator data.
+
+        Returns
+        -------
+        pd.DataFrame
+            Rows where every objective has a value or, without objectives, at least one output has a value.
+        """
+        objective_names = list(self.vocs.objective_names)
+        if objective_names:
+            if not set(objective_names).issubset(data.columns):
+                return data.iloc[0:0]
+            measured = data[objective_names].notna().all(axis=1)
+        else:
+            output_names = [name for name in self.vocs.output_names if name in data.columns]
+            measured = data[output_names].notna().any(axis=1)
+        return data.loc[measured]
+
     def get_best_points(self) -> Sequence[tuple[int | str, Mapping, Mapping]]:
-        """Best points from the optimizer."""
+        """
+        Best measured points from the optimizer.
+
+        Only rows with measured outcomes are considered: pending suggestions (registered but without outcomes)
+        and failed trials are never returned.
+
+        Returns
+        -------
+        Sequence[tuple[int | str, Mapping, Mapping]]
+            ``(trial_id, parameterization, outcomes)`` tuples. With a single objective, the best feasible
+            measured point; with several objectives or none, every measured point. Empty when no point has
+            been measured or, with a single objective, when no measured point is feasible.
+        """
         # Return no points when no data has been ingested.
         if not self._generator_has_data():
             return []
@@ -216,9 +320,12 @@ class XoptOptimizer(Optimizer, Checkpointable, CanRegisterSuggestions, TrialFaul
         if not isinstance(data, pd.DataFrame):
             return []
 
-        objective_names = list(self.vocs.objective_names)
+        data = self._measured_rows(data)
+        if data.empty:
+            return []
+
         # For single-objective problems, return the single extremum according to direction.
-        if len(objective_names) == 1 and objective_names[0] in data:
+        if len(self.vocs.objective_names) == 1:
             try:
                 best_indices, _, _ = select_best(self.vocs, data, n=1)
                 best_index = best_indices[0]
@@ -227,7 +334,7 @@ class XoptOptimizer(Optimizer, Checkpointable, CanRegisterSuggestions, TrialFaul
                 # If no feasible points exist, return an empty list.
                 return []
         else:
-            # For multi-objective and objective-less modes, return the available candidate set.
+            # For multi-objective and objective-less modes, return the measured candidate set.
             selected = data
 
         output_names = self.vocs.output_names
@@ -253,7 +360,9 @@ class XoptOptimizer(Optimizer, Checkpointable, CanRegisterSuggestions, TrialFaul
             "generator": {
                 "class": self._generator.__class__.__name__,
                 "module": self._generator.__class__.__module__,
-                "state": self._generator.model_dump(),
+                # model_dump leaves a fitted torch module in place. Plain JSON
+                # then stores its repr, which restore cannot load.
+                "state": orjson_dumps_except_root(self._generator, serialize_torch=True, serialize_inline=True),
                 "data": (
                     self._generator.data.to_dict(orient="records")
                     if isinstance(self._generator.data, pd.DataFrame)

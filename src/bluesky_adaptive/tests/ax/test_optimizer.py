@@ -226,6 +226,53 @@ def test_ax_optimizer_register_failures():
     assert trial_df.trial_status.eq("FAILED").all()
 
 
+def _single_parameter_optimizer() -> AxOptimizer:
+    return AxOptimizer(
+        parameters=[RangeParameterConfig(name="x1", bounds=(-5.0, 5.0), parameter_type="float")],
+        objective="y1",
+    )
+
+
+def test_ax_optimizer_register_suggestions_attaches_trials_only_for_suggestions_without_id():
+    optimizer = _single_parameter_optimizer()
+    suggestions = optimizer.suggest(num_points=2)
+
+    registered = optimizer.register_suggestions([{"x1": -4.0}, suggestions[0], {"x1": 4.0}, suggestions[1]])
+
+    assert registered == [{"_id": 2, "x1": -4.0}, suggestions[0], {"_id": 3, "x1": 4.0}, suggestions[1]]
+    assert len(optimizer.ax_client.summarize()) == 4
+
+
+def _unknown_id(optimizer, suggestion):
+    return {**suggestion, "_id": 99}
+
+
+def _edited_parameters(optimizer, suggestion):
+    return {**suggestion, "x1": suggestion["x1"] + 1.0}
+
+
+def _completed_trial(optimizer, suggestion):
+    optimizer.ingest([{**suggestion, "y1": 0.0}])
+    return suggestion
+
+
+def _failed_trial(optimizer, suggestion):
+    optimizer.register_failures([suggestion])
+    return suggestion
+
+
+@pytest.mark.parametrize("make_suggestion", [_unknown_id, _edited_parameters, _completed_trial, _failed_trial])
+def test_ax_optimizer_register_suggestions_rejects_ids_not_awaiting_results(make_suggestion):
+    optimizer = _single_parameter_optimizer()
+    suggestion = make_suggestion(optimizer, optimizer.suggest(num_points=1)[0])
+
+    with pytest.raises(ValueError):
+        optimizer.register_suggestions([{"x1": 1.0}, suggestion])
+
+    # The valid manual point before the rejected one must not leave a pending trial behind.
+    assert len(optimizer.ax_client.summarize()) == 1
+
+
 def test_ax_optimizer_checkpoint_no_path():
     optimizer = AxOptimizer(
         parameters=[
@@ -447,3 +494,77 @@ def test_ax_optimizer_should_stop_with_base_global_strategy():
     should_stop, reason = optimizer.should_stop()
     assert should_stop is True
     assert "2 trials" in reason
+
+
+def _recorded_optimizer() -> AxOptimizer:
+    return AxOptimizer(
+        parameters=[
+            RangeParameterConfig(name="x", bounds=(-5.0, 5.0), parameter_type="float"),
+            RangeParameterConfig(name="n", bounds=(0, 3), parameter_type="int"),
+            ChoiceParameterConfig(name="mode", values=["fast", "fine"], parameter_type="str", is_ordered=False),
+        ],
+        objective="-y",
+        outcome_constraints=["c <= 1"],
+    )
+
+
+def test_ax_optimizer_describes_the_current_search_space_and_each_metric_with_its_standard_error():
+    optimizer = _recorded_optimizer()
+    optimizer.reconfigure_search_space({"x": (-4.0, 4.0)})
+
+    data_keys = optimizer.describe_points()
+
+    assert set(data_keys) == {"x", "n", "mode", "y", "y_sem", "c", "c_sem"}
+    assert data_keys["x"]["limits"] == {"control": {"low": -4.0, "high": 4.0}}
+    assert (data_keys["n"]["dtype"], data_keys["n"]["limits"]) == ("integer", {"control": {"low": 0, "high": 3}})
+    assert (data_keys["mode"]["dtype"], data_keys["mode"]["choices"]) == ("string", ["fast", "fine"])
+    assert {(data_keys[field]["dtype"], tuple(data_keys[field]["shape"])) for field in ("y", "y_sem", "c", "c_sem")} == {
+        ("number", ())
+    }
+
+
+def test_ax_optimizer_reports_points_with_outcomes_parsed_as_ax_ingests_them():
+    optimizer = _recorded_optimizer()
+    first, second = optimizer.suggest(num_points=2)
+    outcomes = [{"_id": second["_id"], "y": (3.0, None)}, {"_id": first["_id"], "y": 2.0, "c": (0.5, 0.1), "z": 7}]
+
+    (first_id, first_parameters, first_outcomes), (second_id, _, second_outcomes) = optimizer.report_points(
+        [first, second], outcomes
+    )
+
+    assert (first_id, second_id) == (first["_id"], second["_id"])
+    assert first_parameters == {k: v for k, v in first.items() if k != "_id"}
+    assert (first_outcomes["y"], first_outcomes["c"], first_outcomes["c_sem"], first_outcomes["z"]) == (2.0, 0.5, 0.1, 7.0)
+    assert np.isnan(first_outcomes["y_sem"])
+    assert second_outcomes["y"] == 3.0
+    assert all(np.isnan(second_outcomes[field]) for field in ("y_sem", "c", "c_sem"))
+    assert "z" not in second_outcomes
+
+
+def test_ax_optimizer_rejects_a_metric_named_like_another_metrics_standard_error():
+    optimizer = AxOptimizer(
+        parameters=[RangeParameterConfig(name="x", bounds=(0.0, 1.0), parameter_type="float")],
+        objective="-y",
+        outcome_constraints=["y_sem <= 1"],
+    )
+
+    with pytest.raises(ValueError, match="y_sem"):
+        optimizer.describe_points()
+
+
+def test_ax_optimizer_metadata_holds_the_objective_and_constraints_including_objective_thresholds():
+    optimizer = AxOptimizer(
+        parameters=[
+            RangeParameterConfig(name="x", bounds=(0.0, 3.0), parameter_type="float"),
+            RangeParameterConfig(name="w", bounds=(0.0, 3.0), parameter_type="float"),
+        ],
+        objective="-y, z",
+        outcome_constraints=["y <= 0.1", "q >= 2"],
+        parameter_constraints=["x + 2*w <= 2"],
+    )
+
+    metadata = optimizer.metadata
+
+    assert metadata["objective"] == "-y, z"
+    assert sorted(metadata["outcome_constraints"]) == ["q >= 2", "y <= 0.1"]
+    assert metadata["parameter_constraints"] == [{"weights": {"x": 1.0, "w": 2.0}, "bound": 2.0, "equality": False}]

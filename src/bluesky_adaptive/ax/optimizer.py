@@ -1,18 +1,65 @@
 """An optimizer protocol implementation for Ax."""
 
-from collections.abc import Mapping, Sequence
-from typing import Any
+import math
+from collections.abc import Hashable, Mapping, Sequence
+from typing import Any, Literal
 
 from ax import ChoiceParameterConfig, Client, RangeParameterConfig, TOutcome, TParameterization
 from ax.core import MultiObjectiveOptimizationConfig
-from ax.core.parameter import ChoiceParameter, RangeParameter
+
+# Ax's parser of one metric's outcome, reused so that reported outcomes match what Ax ingests.
+from ax.core.evaluations_to_data import _validate_and_extract_single_metric_data  # noqa: PLC2701
+from ax.core.parameter import ChoiceParameter, Parameter, ParameterType, RangeParameter
+from ax.core.trial_status import TrialStatus
 from ax.core.types import TParamValue
 from ax.global_stopping.strategies.base import BaseGlobalStoppingStrategy
+from event_model import DataKey
 
-from ..protocols import ID_KEY, CanRegisterSuggestions, Checkpointable, Optimizer, SupportsStoppingCriteria, TrialFaultAware
+from ..protocols import (
+    ID_KEY,
+    CanRegisterSuggestions,
+    Checkpointable,
+    HasMetadata,
+    Optimizer,
+    ReportsPoints,
+    SupportsStoppingCriteria,
+    TrialFaultAware,
+)
+
+_SOURCE = "ax"
+_SEM_SUFFIX = "_sem"
+_NUMERIC_DTYPES: dict[ParameterType, tuple[Literal["boolean", "integer", "number"], str]] = {
+    ParameterType.BOOL: ("boolean", "|b1"),
+    ParameterType.INT: ("integer", "<i8"),
+    ParameterType.FLOAT: ("number", "<f8"),
+}
 
 
-class AxOptimizer(Optimizer, Checkpointable, CanRegisterSuggestions, TrialFaultAware, SupportsStoppingCriteria):
+def _parameter_data_key(parameter: Parameter) -> DataKey:
+    """Return the data key of a parameter, with a range's bounds as control limits and a string choice's choices."""
+    if parameter.parameter_type is ParameterType.STRING:
+        data_key = DataKey(source=_SOURCE, dtype="string", shape=[])
+        if isinstance(parameter, ChoiceParameter):
+            choices = [str(value) for value in parameter.values]
+            data_key["choices"] = choices
+            data_key["dtype_numpy"] = f"<U{max(map(len, choices))}"
+        return data_key
+    dtype, dtype_numpy = _NUMERIC_DTYPES[parameter.parameter_type]
+    data_key = DataKey(source=_SOURCE, dtype=dtype, shape=[], dtype_numpy=dtype_numpy)
+    if isinstance(parameter, RangeParameter):
+        data_key["limits"] = {"control": {"low": parameter.lower, "high": parameter.upper}}
+    return data_key
+
+
+class AxOptimizer(
+    Optimizer,
+    Checkpointable,
+    CanRegisterSuggestions,
+    TrialFaultAware,
+    SupportsStoppingCriteria,
+    ReportsPoints,
+    HasMetadata,
+):
     """
     An optimizer that uses Ax as the backend for optimization and experiment tracking.
 
@@ -125,6 +172,96 @@ class AxOptimizer(Optimizer, Checkpointable, CanRegisterSuggestions, TrialFaultA
     def ax_client(self) -> Client:
         """The underlying Ax ``Client`` used for experiment management."""
         return self._client
+
+    def describe_points(self) -> dict[str, DataKey]:
+        """
+        Describe the fields that :meth:`report_points` reports: each parameter, and each metric's mean and standard error.
+
+        A metric ``m`` is reported as ``m``, its mean, and ``m_sem``, its standard error. Range parameters carry
+        their bounds as control limits, and string choice parameters their choices.
+
+        Returns
+        -------
+        dict[str, DataKey]
+            The data key of each field.
+
+        Raises
+        ------
+        ValueError
+            If a metric's field has the name of another field, as for metrics named ``"y"`` and ``"y_sem"``.
+        """
+        experiment = self._client._experiment
+        data_keys = {name: _parameter_data_key(parameter) for name, parameter in experiment.search_space.parameters.items()}
+        for metric in experiment.metrics:
+            for field in (metric, f"{metric}{_SEM_SUFFIX}"):
+                if field in data_keys:
+                    raise ValueError(
+                        f"Metric {metric!r} is reported as the field {field!r}, which is also the name of a parameter "
+                        "or of another metric's field."
+                    )
+                data_keys[field] = DataKey(source=_SOURCE, dtype="number", shape=[], dtype_numpy="<f8")
+        return data_keys
+
+    def report_points(
+        self, suggestions: Sequence[Mapping], outcomes: Sequence[Mapping]
+    ) -> list[tuple[Hashable, dict[str, Any], dict[str, float]]]:
+        """
+        Report points with each outcome parsed as Ax ingests it.
+
+        The outcomes hold the mean ``m`` and standard error ``m_sem`` of each metric of the experiment and each
+        outcome, NaN for a metric that the outcome lacks or a standard error it does not give.
+
+        Parameters
+        ----------
+        suggestions : Sequence[Mapping]
+            The evaluated suggestions.
+        outcomes : Sequence[Mapping]
+            Their outcomes, matched by ``"_id"``.
+
+        Returns
+        -------
+        list[tuple[Hashable, dict[str, Any], dict[str, float]]]
+            For each suggestion, in order, a tuple of its ID, its parameters, and its outcomes.
+
+        Raises
+        ------
+        ax.exceptions.core.UserInputError
+            If an outcome value is neither a number nor a ``(mean, sem)`` pair.
+        """
+        metrics = self._client._experiment.metrics
+        outcome_by_id = {outcome[ID_KEY]: outcome for outcome in outcomes}
+        points: list[tuple[Hashable, dict[str, Any], dict[str, float]]] = []
+        for suggestion in suggestions:
+            point_id = suggestion[ID_KEY]
+            outcome = {key: value for key, value in outcome_by_id[point_id].items() if key != ID_KEY}
+            reported = {
+                field: math.nan
+                for metric in dict.fromkeys([*metrics, *outcome])
+                for field in (metric, f"{metric}{_SEM_SUFFIX}")
+            }
+            for metric, value in outcome.items():
+                mean, sem = _validate_and_extract_single_metric_data(value)
+                reported[metric] = mean
+                if sem is not None:
+                    reported[f"{metric}{_SEM_SUFFIX}"] = sem
+            points.append((point_id, {key: value for key, value in suggestion.items() if key != ID_KEY}, reported))
+        return points
+
+    @property
+    def metadata(self) -> dict[str, Any]:
+        """The parameter constraints and, if the experiment has them, the objective and outcome constraints."""
+        experiment = self._client._experiment
+        metadata: dict[str, Any] = {
+            "parameter_constraints": [
+                {"weights": dict(constraint.constraint_dict), "bound": constraint.bound, "equality": constraint.is_equality}
+                for constraint in experiment.search_space.parameter_constraints
+            ]
+        }
+        if (optimization_config := experiment.optimization_config) is not None:
+            outcome_constraints = [*optimization_config.outcome_constraints, *optimization_config.objective_thresholds]
+            metadata["objective"] = optimization_config.objective.expression
+            metadata["outcome_constraints"] = [constraint.expression for constraint in outcome_constraints]
+        return metadata
 
     @property
     def fixed_parameters(self) -> dict[str, Any] | None:
@@ -249,32 +386,55 @@ class AxOptimizer(Optimizer, Checkpointable, CanRegisterSuggestions, TrialFaultA
         """
         Register manual suggestions with the Ax experiment.
 
-        Attaches trials to the experiment and returns the suggestions with "_id" keys
-        added for tracking. This enables manual point injection alongside optimizer-driven
-        suggestions.
+        Attaches a trial for each suggestion without an "_id". A suggestion with an "_id" must be a running
+        trial with the same parameters and is returned unchanged.
 
         Parameters
         ----------
         suggestions : Sequence[Mapping]
-            Parameter combinations to register. The "_id" key will be overwritten if present.
+            Parameter combinations to register.
 
         Returns
         -------
         Sequence[Mapping]
-            The same suggestions with "_id" keys added.
+            The suggestions, each with an "_id" key.
+
+        Raises
+        ------
+        ValueError
+            If an "_id" is not a running trial with the same parameters. No trials are attached.
         """
+        # Validate before attaching so a rejected batch attaches no trials.
+        for suggestion in suggestions:
+            if ID_KEY not in suggestion:
+                continue
+            trial_idx = suggestion[ID_KEY]
+            trial = self._client._experiment.trials.get(trial_idx)
+            if trial is None:
+                raise ValueError(
+                    f"Suggestion {suggestion} has '{ID_KEY}' {trial_idx!r}, which is not a trial of this experiment. "
+                    f"Remove '{ID_KEY}' to register it as a new trial."
+                )
+            if trial.status != TrialStatus.RUNNING:
+                raise ValueError(
+                    f"Suggestion {suggestion} references trial {trial_idx}, which is {trial.status.name} and no longer "
+                    f"awaiting results. Remove '{ID_KEY}' to register it as a new trial."
+                )
+            parameters = {k: v for k, v in suggestion.items() if k != ID_KEY}
+            trial_parameters = [arm.parameters for arm in trial.arms]
+            if trial_parameters != [parameters]:
+                raise ValueError(
+                    f"Suggestion {suggestion} does not match the parameters of trial {trial_idx}: {trial_parameters}. "
+                    f"Remove '{ID_KEY}' to register it as a new trial."
+                )
+
         registered = []
         for suggestion in suggestions:
-            # Extract parameters (ignore _id if present)
-            # TODO: Overwrite ID_KEY or skip (assume already registered)?
-            parameters = {k: v for k, v in suggestion.items() if k != ID_KEY}
-
-            # Attach trial to Ax experiment
-            trial_idx = self._client.attach_trial(parameters=parameters)
-
-            # Return with trial ID
-            registered.append({ID_KEY: trial_idx, **parameters})
-
+            if ID_KEY in suggestion:
+                registered.append(suggestion)
+                continue
+            trial_idx = self._client.attach_trial(parameters=dict(suggestion))
+            registered.append({ID_KEY: trial_idx, **suggestion})
         return registered
 
     def register_failures(self, suggestions: Sequence[Mapping]) -> None:

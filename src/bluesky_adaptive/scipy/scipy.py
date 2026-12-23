@@ -3,11 +3,7 @@
 from collections.abc import Mapping, Sequence
 from typing import Any, Generic, cast
 
-import bluesky.preprocessors as bpp
-from bluesky.callbacks import CallbackBase
-
-from bluesky_adaptive.callbacks.logger import OptimizationLogger
-from bluesky_adaptive.callbacks.router import OptimizationCallbackRouter
+from bluesky_adaptive._agent import _BaseAgent
 from bluesky_adaptive.plans import optimize
 from bluesky_adaptive.protocols import (
     AcquisitionPlan,
@@ -20,10 +16,9 @@ from bluesky_adaptive.protocols import (
 from bluesky_adaptive.scipy.configs import SCP, Objective, RangeDOF, ScipyCFG
 from bluesky_adaptive.scipy.inverter import InteractiveOptimizer
 from bluesky_adaptive.scipy.normalizers import SHGO, DualAnnealing, Minimize
-from bluesky_adaptive.utils import InferredReadable
 
 
-class Scipy(Generic[TUid]):
+class Scipy(_BaseAgent, Generic[TUid]):
     """
     A convenience interface associated with running optimizations with Scipy, providing similar syntax to the Ax Agent
     (allowing drop in swapping as much as possible).
@@ -37,6 +32,8 @@ class Scipy(Generic[TUid]):
         config: ScipyCFG,
         evaluation_function: EvaluationFunction[TUid],
         acquisition_plan: AcquisitionPlan[TUid] | None = None,
+        optimization_uid: str | None = None,
+        metadata: Mapping[str, Any] | None = None,
         **kwargs: Any,
     ):
         if config.optimizer not in list(SCP):
@@ -58,9 +55,7 @@ class Scipy(Generic[TUid]):
         self.timeout = kwargs.pop("timeout", 200)
         self.optimizer = InteractiveOptimizer(self.inner, timeout=self.timeout)
         self.optimizer.force_resiliance = self.resiliance = kwargs.pop("resiliance", True)
-        self._readable_cache: dict[str, InferredReadable] = {}
-        self._callbacks: list[CallbackBase] = [OptimizationLogger()]
-        self._callback_router = OptimizationCallbackRouter(self._callbacks)
+        super().__init__(optimization_uid=optimization_uid, metadata=metadata)
         self.sessioning = kwargs.pop("sessioning", True)
 
     @classmethod
@@ -138,51 +133,6 @@ class Scipy(Generic[TUid]):
         """The acquisition plan for acquiring data, or ``None`` if using the default."""
         return self._acquisition_plan
 
-    @property
-    def callbacks(self) -> list[CallbackBase]:
-        """The list of active optimization callbacks.
-
-        Callbacks in this list receive documents from ``"optimize"`` and
-        ``"sample_suggestions"`` runs. The default list contains an
-        :class:`~bluesky_adaptive.callbacks.logger.OptimizationLogger`.
-
-        The list can be mutated directly, or use :meth:`subscribe` /
-        :meth:`unsubscribe` for convenience.
-        """
-        return self._callbacks
-
-    def subscribe(self, callback: CallbackBase) -> None:
-        """Subscribe a callback to receive optimization run documents.
-
-        Parameters
-        ----------
-        callback : CallbackBase
-            A Bluesky callback instance.
-
-        Raises
-        ------
-        ValueError
-            If *callback* is already subscribed.
-        """
-        if callback in self._callbacks:
-            raise ValueError(f"Callback {callback!r} is already subscribed.")
-        self._callbacks.append(callback)
-
-    def unsubscribe(self, callback: CallbackBase) -> None:
-        """Unsubscribe a previously subscribed callback.
-
-        Parameters
-        ----------
-        callback : CallbackBase
-            The callback instance to remove.
-
-        Raises
-        ------
-        ValueError
-            If *callback* is not subscribed.
-        """
-        self._callbacks.remove(callback)
-
     def to_optimization_problem(self) -> OptimizationProblem[TUid]:
         """
         Construct an optimization problem from the Scipy Base class.
@@ -207,6 +157,7 @@ class Scipy(Generic[TUid]):
             sensors=self._sensors,
             evaluation_function=self._evaluation_function,
             acquisition_plan=self._acquisition_plan,
+            optimization_uid=self._optimization_uid,
         )
 
     def suggest(self, num_points: int = 1) -> Sequence[Mapping]:
@@ -254,8 +205,12 @@ class Scipy(Generic[TUid]):
         """
         self.optimizer.ingest(points)
 
-    def optimize(self, iterations=10, n_points=1):
-        """Optimization plan wrapper used by the agent interface."""
+    def optimize(self, iterations=10, n_points=1, *, acquisition_plan_kwargs: Mapping[str, Any] | None = None):
+        """
+        Optimization plan wrapper used by the agent interface.
+
+        ``acquisition_plan_kwargs`` are passed to the acquisition plan on every acquisition of this call.
+        """
         if self.optimizer.final is not None:
             self.config.initial = self.optimizer.final.x
             self.optimizer = InteractiveOptimizer(self.inner, timeout=self.timeout)
@@ -264,14 +219,10 @@ class Scipy(Generic[TUid]):
             self.to_optimization_problem(),
             iterations=iterations,
             n_points=n_points,
-            readable_cache=self._readable_cache,
+            callbacks=self._callbacks,
+            metadata=self._metadata,
+            acquisition_plan_kwargs=acquisition_plan_kwargs,
         )
-
-        if self._callbacks:
-            optimize_plan = bpp.subs_wrapper(
-                optimize_plan,
-                self._callback_router,
-            )
         if self.sessioning:
             with self.optimizer:
                 yield from optimize_plan

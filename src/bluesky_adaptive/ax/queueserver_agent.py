@@ -12,8 +12,8 @@ except ImportError as e:
         "The queueserver integration requires additional dependencies. "
         "Install them with: pip install bluesky-adaptive[queueserver]"
     ) from e
-from bluesky.callbacks.zmq import RemoteDispatcher
 
+from .._agent import _BaseAgent
 from ..protocols import (
     Actuator,
     EvaluationFunction,
@@ -26,11 +26,12 @@ from .objective import Objective, OutcomeConstraint, to_ax_objective_str
 from .optimizer import AxOptimizer
 
 
-class QueueserverAgent(_AxAgentMixin):
+class QueueserverAgent(_AxAgentMixin, _BaseAgent):
     """
     An asynchronous interface that uses Ax as the backend for optimization and experiment tracking.
 
-    Uses the bluesky-queueserver-api for scheduling plan execution.
+    Uses the bluesky-queueserver-api for scheduling plan execution. Each :meth:`run` or :meth:`submit_suggestions`
+    call sends one optimization run to the callbacks registered with :meth:`subscribe`, on the runner's event loop.
 
     .. warning::
 
@@ -42,8 +43,6 @@ class QueueserverAgent(_AxAgentMixin):
     ----------
     re_manager_api : bluesky_queueserver_api.zmq.REManagerAPI | bluesky_queueserver_api.http.REManagerAPI
         The manager API for interaction with Bluesky queueserver.
-    document_dispatcher : RemoteDispatcher
-        Dispatcher for consuming Bluesky documents from the remote server.
     sensors : Sequence[str]
         The sensors to use for acquisition. These should be the minimal set
         of sensors that are needed to compute the objectives.
@@ -51,8 +50,9 @@ class QueueserverAgent(_AxAgentMixin):
         The degrees of freedom that the agent can control, which determine the search space.
     objectives : Sequence[Objective]
         The objectives which the agent will try to optimize.
-    evaluation_function : EvaluationFunction
-        The function to evaluate acquired data and produce outcomes.
+    evaluation_function : EvaluationFunction[str]
+        Called in a background thread with the queue item UID of each submitted plan. It must wait until
+        the data it needs is ready, raise if the acquisition failed, and return outcomes.
     acquisition_plan : str | None, optional
         The acquisition plan to use for acquiring data from the beamline. If not provided,
         :func:`bluesky_adaptive.plans.default_acquire` will be assumed.
@@ -62,6 +62,13 @@ class QueueserverAgent(_AxAgentMixin):
         Constraints on outcomes to be satisfied during optimization.
     checkpoint_path : str | None, optional
         The path to the checkpoint file to save the optimizer's state to.
+    acquisition_plan_kwargs : Mapping[str, Any] | None, optional
+        Additional arguments to pass to the acquisition plan.
+    optimization_uid : str | None, optional
+        Identifier of the optimization, recorded as ``start["bluesky-adaptive"]["optimization_uid"]`` in the agent's
+        optimization runs. If None, a new UUID4 is generated.
+    metadata : Mapping[str, Any] | None, optional
+        Extra start document metadata for optimization runs.
     **kwargs : Any
         Additional keyword arguments to configure the Ax experiment.
 
@@ -78,7 +85,6 @@ class QueueserverAgent(_AxAgentMixin):
     def __init__(
         self,
         re_manager_api: bluesky_queueserver_api.zmq.REManagerAPI | bluesky_queueserver_api.http.REManagerAPI,
-        document_dispatcher: RemoteDispatcher,
         sensors: Sequence[str],
         dofs: Sequence[DOF],
         objectives: Sequence[Objective],
@@ -88,6 +94,8 @@ class QueueserverAgent(_AxAgentMixin):
         outcome_constraints: Sequence[OutcomeConstraint] | None = None,
         checkpoint_path: str | None = None,
         acquisition_plan_kwargs: Mapping[str, Any] | None = None,
+        optimization_uid: str | None = None,
+        metadata: Mapping[str, Any] | None = None,
         **kwargs: Any,
     ):
         self._sensors = sensors
@@ -111,9 +119,12 @@ class QueueserverAgent(_AxAgentMixin):
             checkpoint_path=checkpoint_path,
             **kwargs,
         )
+        super().__init__(optimization_uid=optimization_uid, metadata=metadata)
         self._runner = QueueserverOptimizationRunner(
             self.to_optimization_problem(),
-            QueueserverClient(re_manager_api, document_dispatcher),
+            QueueserverClient(re_manager_api),
+            callbacks=self._callbacks,
+            metadata=self._metadata,
         )
 
     @property
@@ -137,7 +148,11 @@ class QueueserverAgent(_AxAgentMixin):
         return self._acquisition_plan
 
     def stop(self) -> None:
-        """Stop the queueserver runner."""
+        """
+        Stop submitting plans; the future resolves after the in-flight evaluation returns.
+
+        See :meth:`bluesky_adaptive.queueserver.QueueserverOptimizationRunner.stop`.
+        """
         self._runner.stop()
 
     @property
@@ -154,6 +169,7 @@ class QueueserverAgent(_AxAgentMixin):
             evaluation_function=self._evaluation_function,
             acquisition_plan=self._acquisition_plan,
             acquisition_plan_kwargs=self._acquisition_plan_kwargs,
+            optimization_uid=self._optimization_uid,
         )
 
     def run(
@@ -163,8 +179,8 @@ class QueueserverAgent(_AxAgentMixin):
         Start the optimization loop.
 
         Validates the queueserver state, then begins the suggest -> acquire -> ingest
-        cycle. This method returns immediately; the optimization runs asynchronously
-        via callbacks.
+        cycle. This method returns immediately; the optimization runs on a background
+        event loop. :meth:`run_async` is the coroutine version.
 
         Parameters
         ----------
@@ -181,9 +197,9 @@ class QueueserverAgent(_AxAgentMixin):
         -------
         concurrent.futures.Future[OptimizationResult]
             A future that resolves to an :class:`~bluesky_adaptive.queueserver.OptimizationResult`
-            when all iterations complete or when :meth:`stop` is called. If an
-            unhandled exception occurs the future will hold it and re-raise on
-            ``.result()``.
+            when all iterations complete, or after :meth:`stop` once the in-flight
+            evaluation returns. If an unhandled exception occurs the future will hold
+            it and re-raise on ``.result()``.
 
         Raises
         ------
@@ -194,12 +210,26 @@ class QueueserverAgent(_AxAgentMixin):
         """
         return self._runner.run(iterations=iterations, num_points=n_points, checkpoint_interval=checkpoint_interval)
 
+    async def run_async(
+        self, iterations: int = 1, n_points: int = 1, checkpoint_interval: int | None = None
+    ) -> OptimizationResult:
+        """
+        Run the optimization loop on the running event loop and return its result.
+
+        Coroutine version of :meth:`run` for callers with a running event loop, such as Jupyter or a
+        service; parameters and errors are the same, and loop errors are raised instead of held in a future.
+        """
+        return await self._runner.run_async(
+            iterations=iterations, num_points=n_points, checkpoint_interval=checkpoint_interval
+        )
+
     def submit_suggestions(self, suggestions: Sequence[Mapping]) -> Future[OptimizationResult]:
         """
         Evaluate specific parameter combinations.
 
         Acquires data for given suggestions and ingests results. Supports both
-        optimizer suggestions and manual points.
+        optimizer suggestions and manual points. :meth:`submit_suggestions_async`
+        is the coroutine version.
 
         Parameters
         ----------
@@ -217,3 +247,12 @@ class QueueserverAgent(_AxAgentMixin):
         run : Run the full optimization loop.
         """
         return self._runner.submit_suggestions(suggestions)
+
+    async def submit_suggestions_async(self, suggestions: Sequence[Mapping]) -> OptimizationResult:
+        """
+        Evaluate specific parameter combinations on the running event loop and return the result.
+
+        Coroutine version of :meth:`submit_suggestions` for callers with a running event loop, such as
+        Jupyter or a service; parameters and errors are the same.
+        """
+        return await self._runner.submit_suggestions_async(suggestions)

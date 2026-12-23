@@ -30,7 +30,7 @@ The data flow for a typical optimization workflow is as follows:
    :width: 100%
    :align: center
 
-The Bluesky RunEngine is used to execute each optimization workflow step using :func:`bluesky_adaptive.plans.optimize` and :func:`bluesky_adaptive.plans.optimize_step`.
+The Bluesky RunEngine is used to execute each optimization workflow step using :func:`bluesky_adaptive.plans.optimize`.
 
 These plans are compatible with any ``NamedMovable`` or ``Flyable`` as a :class:`bluesky_adaptive.protocols.Actuator` as well as ``Readable`` and ``Collectable`` as a :class:`bluesky_adaptive.protocols.Sensor`. All of these are `Bluesky protocols <https://blueskyproject.io/bluesky/main/hardware.html>`_. For example, `Ophyd <https://github.com/bluesky/ophyd>`_ signals can be used directly with Bluesky Adaptive since they implement both the ``NamedMovable`` and ``Readable`` protocols.
 
@@ -46,4 +46,4 @@ This protocol design allows you to pick and choose only the components you care 
 
 Bluesky Adaptive provides built-in optimizers for common beamline optimization use cases, such as Bayesian optimization with `Ax <https://ax.dev>`_.
 
-Similarly, Bluesky Adaptive provides :func:`bluesky_adaptive.plans.default_acquire` for run-owning acquisitions and :func:`bluesky_adaptive.plan_stubs.list_scan_in_run` for acquisition inside one optimization run.
+Similarly, Bluesky Adaptive provides :func:`bluesky_adaptive.plans.default_acquire` for run-owning acquisitions and :func:`bluesky_adaptive.plan_stubs.list_scan_in_run` for acquisition inside the one run of :func:`bluesky_adaptive.plans.optimize_in_run`.

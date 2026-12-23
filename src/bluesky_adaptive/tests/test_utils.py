@@ -1,45 +1,11 @@
+from functools import partial
+from unittest.mock import MagicMock
+
 import numpy as np
 import pytest
 
-from bluesky_adaptive.protocols import ID_KEY
-from bluesky_adaptive.utils import InferredReadable, Source, _infer_data_key, route_suggestions
-
-# InferredReadable tests
-
-
-def test_inferred_readable_scalar_number():
-    r = InferredReadable("x", Source.OTHER, 1.5)
-    assert r.name == "x"
-    assert r.parent is None
-    read = r.read()
-    assert read["x"]["value"] == 1.5
-    assert "timestamp" in read["x"]
-    assert r.describe()["x"]["dtype"] == "number"
-    assert r.hints["fields"] == ["x"]
-
-
-def test_inferred_readable_scalar_string():
-    r = InferredReadable("ids", Source.OTHER, ["0"])
-    assert r.read()["ids"]["value"] == "0"
-    assert r.describe()["ids"]["dtype"] == "string"
-    assert r.describe()["ids"]["dtype_numpy"] == "<U36"
-
-
-def test_inferred_readable_array():
-    r = InferredReadable("arr", Source.OTHER, [0.0, 0.1])
-    assert r.read()["arr"]["value"] == [0.0, 0.1]
-    assert r.describe()["arr"]["dtype"] == "array"
-
-
-def test_inferred_readable_update():
-    r = InferredReadable("x", Source.OTHER, 1.5)
-    r.update(2.0)
-    assert r.read()["x"]["value"] == 2.0
-
-    r2 = InferredReadable("arr", Source.OTHER, [0.0, 0.1])
-    r2.update(np.array([1.0, 2.0]))
-    assert list(r2.read()["arr"]["value"]) == [1.0, 2.0]
-
+from bluesky_adaptive.protocols import ID_KEY, OptimizationProblem, Optimizer
+from bluesky_adaptive.utils import collect_optimization_metadata, route_suggestions
 
 # route_suggestions tests
 
@@ -74,6 +40,29 @@ def test_route_suggestions_multiple_with_start():
     assert len(result) == 2
 
 
+@pytest.mark.parametrize("coordinate_type", [float, int, np.float32])
+def test_route_suggestions_routes_real_coordinates(coordinate_type):
+    suggestions = [
+        {"x": coordinate_type(100), "flag": True, ID_KEY: "far"},
+        {"x": coordinate_type(1), "flag": False, ID_KEY: "near"},
+    ]
+
+    result = route_suggestions(suggestions, starting_position={"x": 0.0})
+
+    assert result == [suggestions[1], suggestions[0]]
+
+
+@pytest.mark.parametrize("dimensions", [[], ["enabled"]])
+def test_route_suggestions_preserves_order_without_numeric_actuators(dimensions):
+    suggestions = [
+        {"external_temperature": 300.0, "enabled": True, ID_KEY: "first"},
+        {"external_temperature": 310.0, "enabled": False, ID_KEY: "second"},
+        {"external_temperature": 295.0, "enabled": True, ID_KEY: "third"},
+    ]
+
+    assert route_suggestions(suggestions, dimensions=dimensions) == suggestions
+
+
 def test_route_suggestions_visits_each_reported_suggestion_once():
     suggestions = [
         {ID_KEY: 0, "big_r": 152982.84327559808, "toroid_focus:toroidMirror01:r": 1162.0765699687756},
@@ -97,12 +86,25 @@ def test_route_suggestions_visits_each_reported_suggestion_once():
     assert set(routed_ids) == {suggestion[ID_KEY] for suggestion in suggestions}
 
 
-# _infer_data_key source value tests
+# collect_optimization_metadata tests
 
 
-@pytest.mark.parametrize("source", list(Source))
-def test_infer_data_key_source_is_enum_value(source):
-    """The 'source' field in the DataKey must be the enum's string value, not its repr."""
-    data_key = _infer_data_key(source, 1.0)
-    assert data_key["source"] == source.value
-    assert "Source." not in data_key["source"]
+def test_collect_optimization_metadata_names_the_callables_wrapped_by_partial():
+    def evaluate(uid, suggestions, *, client):
+        return []
+
+    def acquire(suggestions, actuators, sensors=None, *, md=None):
+        return "uid"
+
+    problem = OptimizationProblem(
+        optimizer=MagicMock(spec=Optimizer),
+        actuators=[],
+        sensors=[],
+        evaluation_function=partial(evaluate, client=None),
+        acquisition_plan=partial(acquire, md={"sample": "s1"}),
+    )
+
+    metadata = collect_optimization_metadata(problem, "optimize")
+
+    assert metadata["evaluation_function"] == "evaluate"
+    assert metadata["acquisition_plan"] == "acquire"

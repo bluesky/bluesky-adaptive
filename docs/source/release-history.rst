@@ -2,6 +2,196 @@
 Release History
 ===============
 
+Unreleased
+----------
+
+Breaking Changes
+................
+* The Queue Server runner no longer listens to the Bluesky document stream. Right after submitting each plan, it
+  calls the evaluation function in a background thread with the queue item UID returned by ``item_add``. The
+  evaluation function should wait for its data and raise if the acquisition failed. ``OptimizationResult.uids``
+  holds queue item UIDs (`#76 <https://github.com/bluesky/bluesky-adaptive/issues/76>`_).
+* ``QueueserverAgent`` and ``QueueserverClient`` no longer accept ``document_dispatcher``. ``acquisition_run_filter``,
+  ``ConsumerCallback``, ``CORRELATION_UID_KEY``, and ``QueueserverClient.start_listener``/``stop_listener`` are
+  removed, and submitted plans no longer carry ``blop_correlation_uid``.
+* ``QueueserverOptimizationRunner.stop()`` and ``QueueserverAgent.stop()`` stop further submissions without
+  interrupting the in-flight evaluation. The future resolves with the partial result after that evaluation
+  returns and is ingested, instead of immediately.
+* ``optimize``, ``sample_suggestions``, and ``acquire_baseline`` send the record of each evaluated point to the
+  callbacks passed in the new ``callbacks`` argument instead of writing it through the RunEngine. ``Agent`` and
+  ``Scipy`` pass the callbacks registered with ``subscribe``. ``optimize`` and ``sample_suggestions`` no longer
+  open an outer RunEngine run, so callbacks subscribed with ``RE.subscribe`` see only acquisition runs and
+  ``RE(agent.optimize())`` returns only acquisition run UIDs. To store optimization runs in Tiled, also subscribe
+  the ``TiledWriter`` to the agent; find them by ``start["bluesky-adaptive"]["optimization_uid"]``
+  (`#82 <https://github.com/bluesky/bluesky-adaptive/issues/82>`_).
+* ``optimize_in_run`` sends an optimization run to the callbacks passed in the new ``callbacks`` argument instead of
+  writing an ``optimization`` stream into its RunEngine run, whose start document no longer has
+  ``optimization_stream``. The optimization run's start document records the RunEngine run's UID as
+  ``start["bluesky-adaptive"]["acquisition_run_uid"]``. The RunEngine run holds only the acquired data, and its start
+  document records only ``plan_name`` and ``run_key``, so that a search for the ``optimization_uid`` finds only the
+  optimization run.
+* Optimization-run events name their bookkeeping fields ``adaptive_suggestion_id`` (a string),
+  ``adaptive_iteration``, and ``adaptive_acquisition_uid`` instead of ``suggestion_ids``, ``iteration``, and
+  ``acquisition_uid``. Acquisition UIDs that are not strings, including tuples and arrays, are stored as their
+  ``repr``. The descriptor's ``object_keys`` name the parameter (``"parameters"``) and outcome (``"outcomes"``)
+  fields instead of ``DataKey`` ``source`` values. Parameter and outcome names must not start with ``adaptive_``,
+  and a parameter and an outcome must not share a name.
+* Optimization runs of an optimizer that implements the new ``bluesky_adaptive.protocols.ReportsPoints`` record the
+  fields that its ``describe_points()`` returns once the run's first step is ingested, with the parameters and
+  outcomes that its ``report_points(suggestions, outcomes)`` returns after each step is ingested, instead of the
+  suggestions and outcomes. A field that it reports but did not describe then is not recorded, and a warning is logged
+  (`#82 <https://github.com/bluesky/bluesky-adaptive/issues/82>`_).
+* ``AxOptimizer`` implements ``ReportsPoints``. Its optimization runs record each suggested parameter and, for each
+  metric ``m`` of the experiment, its mean as ``m`` and its standard error as ``m_sem``, parsed as Ax ingests outcomes
+  and NaN when the evaluation gave none. Ax adds an outcome that is not one of the experiment's metrics as a tracking
+  metric when it is ingested, so one that first appears after a run's first step is recorded from the next run on;
+  configure it beforehand, for example with ``ax_client.configure_tracking_metrics``, to record it in every run.
+* Removed ``OptimizationCallbackRouter``, ``optimize_step`` (use ``optimize`` with ``iterations=1``),
+  ``plan_stubs.read_step``, ``utils.InferredReadable``, ``utils.Source``, the ``readable_cache`` argument of
+  ``optimize``, ``optimize_in_run``, and ``sample_suggestions``, and the ``plans.OPTIMIZE_RUN_KEY``,
+  ``plans.SAMPLE_SUGGESTIONS_RUN_KEY``, and ``plans.OPTIMIZE_IN_RUN_TRACKING_STREAM`` constants.
+* ``optimize``, ``optimize_in_run``, ``sample_suggestions``, and ``acquire_baseline`` take the acquisition plan's
+  extra keyword arguments as a mapping in ``acquisition_plan_kwargs`` instead of as ``**kwargs``. ``Agent``'s
+  ``acquire_baseline``, ``optimize``, and ``sample_suggestions`` and ``Scipy.optimize`` accept it too. Arguments that
+  never change can instead be bound to the plan, for example
+  ``acquisition_plan=functools.partial(default_acquire, per_step=my_per_step)``. ``AcquisitionPlan`` takes ``md`` as
+  keyword-only, so a plan with ``md`` bound this way satisfies it, and start documents record the name of the
+  function a ``functools.partial`` wraps as ``acquisition_plan`` and ``evaluation_function``
+  (`#106 <https://github.com/bluesky/bluesky-adaptive/pull/106>`_).
+* The Queue Server runner records each loop as an optimization run, even without callbacks, so its parameter and
+  outcome names follow the same rules as ``optimize``: they must not start with ``adaptive_``, a parameter and an
+  outcome must not share a name, and every point must have the same fields. A step that breaks them raises
+  ``ValueError`` after its outcomes are ingested.
+* ``QueueserverOptimizationRunner`` no longer passes ``md={"blop_suggestions": ...}`` to submitted plans, so remote
+  acquisition plans need not accept ``md``, and ``md`` in ``acquisition_plan_kwargs`` reaches the plan instead of
+  raising ``TypeError``. ``default_acquire`` still records ``blop_suggestions`` itself; a custom plan that recorded the
+  runner's value must build it from its ``suggestions`` argument.
+
+Features
+........
+* ``Agent.optimize_in_run`` runs ``optimize_in_run`` with the agent's callbacks and metadata
+  (`#163 <https://github.com/bluesky/bluesky-adaptive/issues/163>`_).
+* The start document of an optimization run records the ``metadata`` of an optimizer that implements the new
+  ``bluesky_adaptive.protocols.HasMetadata`` under ``start["bluesky-adaptive"]["optimizer_metadata"]``.
+  ``AxOptimizer`` reports its ``objective`` and ``outcome_constraints`` (including multi-objective thresholds) as Ax
+  expressions, and its ``parameter_constraints`` as ``weights``, ``bound``, and ``equality``. Its parameter data keys
+  carry range bounds as ``limits["control"]`` and string choices as ``choices``
+  (`#82 <https://github.com/bluesky/bluesky-adaptive/issues/82>`_).
+* ``OptimizationProblem`` and ``QueueserverOptimizationProblem`` gain ``optimization_uid``, which the ``optimize``,
+  ``optimize_in_run``, and ``sample_suggestions`` runs record as ``start["bluesky-adaptive"]["optimization_uid"]``.
+  ``Agent`` and ``Scipy`` generate one, expose it, and accept it to continue an optimization
+  (`#82 <https://github.com/bluesky/bluesky-adaptive/issues/82>`_).
+* Optimization run metadata is also recorded under ``"bluesky-adaptive"`` in start documents, duplicating
+  ``evaluation_function``, ``acquisition_plan``, ``optimizer``, ``sensors``, and ``actuators``. The top-level keys
+  are kept for backwards compatibility.
+* Optimization runs record the plan or runner method that started them as
+  ``start["bluesky-adaptive"]["entry_point"]``, for example ``"optimize"`` or ``"QueueserverOptimizationRunner.run"``.
+  Plans also keep ``plan_name``.
+* ``default_acquire`` records the suggestion IDs in scan order as ``start["bluesky-adaptive"]["acquisition_order"]``.
+  ``"blop_acquisition_order"`` is kept for backwards compatibility.
+* New ``bluesky_adaptive.evaluation`` package. ``per_suggestion(evaluate, fetch)`` builds an evaluation function from a
+  function that evaluates the data of one suggestion and sets the ``"_id"`` of each outcome.
+  ``bluesky_adaptive.evaluation.documents.RunEventBuffer``, subscribed with ``RE.subscribe(buffer)``, buffers the
+  ``"primary"`` event data of ``default_acquire`` runs so that ``per_suggestion(evaluate, buffer.pop)`` can evaluate
+  them. ``pop`` also drops runs that started earlier, and the buffer may be fed by a dispatcher thread
+  (`#73 <https://github.com/bluesky/bluesky-adaptive/issues/73>`_).
+* ``per_run(evaluate, resolve)`` builds an evaluation function from one that takes another UID, such as a Bluesky run
+  UID. ``bluesky_adaptive.evaluation.queueserver.QueueItemRuns(re_manager_api)``, subscribed to the Queue Server's
+  document stream, resolves queue item UIDs to the UIDs of the runs they open, so that
+  ``per_run(per_suggestion(evaluate, TiledRunPoller(client)), runs.resolve)``, or ``buffer.pop`` of a
+  ``RunEventBuffer`` on the same stream, can evaluate the runs of the Queue Server runner's plans. It uses each item's
+  first run, or the first that passes an optional ``run_filter``, and raises if the run fails or ``run_filter`` raises.
+  While the RE Manager reports the item queued or running, ``resolve`` waits without a time limit; it raises at once
+  if the item ended without opening a run, and otherwise waits at most ``timeout`` seconds for the run's stop
+  document. It needs the ``queueserver`` extra.
+* ``bluesky_adaptive.evaluation.tiled.TiledRunPoller(client)`` reads the ``"primary"`` data of ``default_acquire``
+  runs from Tiled so that ``per_suggestion(evaluate, TiledRunPoller(client))`` can evaluate them. Each call polls
+  Tiled until the run has a stop document, raising ``TimeoutError`` after ``timeout`` seconds. It needs the new
+  ``tiled`` extra, which ``all`` includes (`#73 <https://github.com/bluesky/bluesky-adaptive/issues/73>`_).
+* ``bluesky_adaptive.evaluation.tiled.TiledQueueItemRuns(re_manager_api, client)`` resolves queue item UIDs to the
+  UIDs of the runs they open by searching Tiled, with no document stream, so that
+  ``per_run(evaluate, runs.resolve)`` can evaluate the runs of the Queue Server runner's plans. It uses each item's
+  first run in start order, or the first that passes an optional ``run_filter``, and returns once that run has a stop
+  document in Tiled. It keeps no state, so it also resolves items submitted before it was created. It raises
+  ``RuntimeError`` at once when a finished item has no run that passes ``run_filter``; otherwise it raises like
+  ``QueueItemRuns.resolve``. It needs the ``tiled`` extra, plus ``queueserver`` for the RE Manager client
+  (`#121 <https://github.com/bluesky/bluesky-adaptive/issues/121>`_).
+* ``QueueserverOptimizationRunner`` runs its loop as an asyncio coroutine instead of in a dedicated thread guarded by
+  a lock. ``run_async()`` and ``submit_suggestions_async()`` on the runner and on ``QueueserverAgent`` run it on the
+  caller's event loop. ``run()`` and ``submit_suggestions()`` still return a ``concurrent.futures.Future`` and run it
+  on a shared background event loop; cancelling that future cancels the loop. Interpreter exit now waits for an
+  in-flight evaluation to return (`#98 <https://github.com/bluesky/bluesky-adaptive/issues/98>`_).
+* ``optimize``, ``optimize_in_run``, ``sample_suggestions``, and ``acquire_baseline`` accept ``metadata`` for the
+  optimization run's start document, such as ``tiled_access_tags``. ``Agent`` and ``Scipy`` accept it and expose it
+  as ``agent.metadata``.
+* ``QueueserverOptimizationRunner`` accepts ``callbacks`` and ``metadata``. Each ``run()`` or
+  ``submit_suggestions()`` loop, and its ``_async`` version, sends one optimization run to the callbacks. Its start
+  document records the problem like ``optimize`` runs, plus ``metadata``. Each evaluated point is one event whose
+  ``adaptive_acquisition_uid`` is its queue item UID. Like ``RunEngine`` callbacks, they are called on the runner's
+  event loop, so slow callbacks should buffer, for example with ``bluesky.callbacks.buffer.BufferingWrapper``.
+  ``QueueserverAgent`` passes its ``metadata`` and the callbacks registered with ``subscribe``, which include an
+  ``OptimizationLogger`` by default. Like ``Agent``, it generates an ``optimization_uid``, exposes it, and accepts
+  it.
+
+Deprecations
+............
+* ``md`` in the ``AcquisitionPlan`` protocol is deprecated and will be removed from it in a future major version.
+  Bluesky Adaptive passes it only from ``acquisition_plan_kwargs``: acquisition plans own the metadata of the runs
+  they open. Plans may keep accepting ``md`` as their own argument, as ``default_acquire`` does.
+
+Bug Fixes
+.........
+* ``optimize`` marks a step's trials failed on a ``TrialFaultAware`` optimizer when its outcomes fail validation,
+  as it already did for acquisition and evaluation errors.
+* ``sample_suggestions`` validates its suggestions and outcomes, and ``acquire_baseline`` its outcomes, like
+  ``optimize`` instead of ingesting mismatched outcomes.
+* ``sample_suggestions`` marks its suggestions failed on a ``TrialFaultAware`` optimizer when acquisition,
+  evaluation, or outcome validation fails, like ``optimize``.
+* ``optimize`` records the step that meets the stopping criterion.
+* ``OptimizationLogger`` omits the Iterations line for runs whose start document has no ``iterations``, such as
+  ``sample_suggestions`` runs, instead of showing "Until stopping criterion".
+* The Queue Server runner takes checkpoints at the same iterations as ``optimize``. With ``checkpoint_interval=n``
+  it checkpointed one iteration early, after iterations n - 1, 2n - 1, and so on.
+* ``LatentKernel`` indexes its diagonal matrix with a tuple of index tensors instead of a list. PyTorch deprecates
+  indexing with a list and warns that it will read it as a single tensor index, which raises or returns a different
+  result.
+* ``max_iter`` in ``ScipyCFG`` and ``Scipy.Agent`` sets SciPy's ``maxiter`` option. Every method except trust-constr
+  received an unknown ``max_iter`` option instead, which SciPy ignored with an ``OptimizeWarning``.
+  ``ScipyCFG.max_iter`` defaults to ``None``, SciPy's own limit, instead of a ``100`` that was never applied
+  (`#113 <https://github.com/bluesky/bluesky-adaptive/issues/113>`_).
+
+v1.0.1 (2026-11-07)
+-------------------
+
+Breaking Changes
+................
+* ``CanRegisterSuggestions.register_suggestions`` returns already-registered suggestions unchanged instead of
+  assigning them a new ``"_id"``. ``AxOptimizer`` and ``XoptOptimizer`` raise ``ValueError`` if an ``"_id"`` is no
+  longer awaiting outcomes or its parameters differ, and ``AxOptimizer`` also rejects an unknown ``"_id"``. Remove
+  the ``"_id"`` to register the suggestion as new (`#83 <https://github.com/bluesky/bluesky-adaptive/issues/83>`_).
+* ``QueueserverAgent`` and ``QueueserverClient`` no longer enable queue autostart, and ``QueueserverClient`` no
+  longer accepts ``autostart``. Start the queue or call ``re_manager_api.queue_autostart(True)`` yourself
+  (`#84 <https://github.com/bluesky/bluesky-adaptive/issues/84>`_).
+
+Features
+........
+* ``QueueserverAgent`` and ``QueueserverOptimizationProblem`` accept ``acquisition_run_filter``, a predicate on
+  the start document that selects the run to evaluate when the acquisition plan opens more than one run with
+  the submitted metadata (for example, a dark-frame run before the measurement). Previously the first such run
+  completed the iteration and the next one stopped the campaign with ``current_uid did not match start document``
+  (`#86 <https://github.com/bluesky/bluesky-adaptive/pull/86>`_).
+
+Bug Fixes
+.........
+* ``AxOptimizer`` and ``XoptOptimizer`` no longer register suggestions from ``suggest()`` a second time
+  (`#83 <https://github.com/bluesky/bluesky-adaptive/issues/83>`_).
+* The Queue Server runner validates suggestions and outcomes like ``optimize`` instead of ingesting mismatched
+  outcomes (`#85 <https://github.com/bluesky/bluesky-adaptive/issues/85>`_).
+* ``XoptOptimizer.from_checkpoint`` restores Bayesian generators with a fitted model. ``checkpoint()`` previously
+  saved the model's repr, which restore rejected (`#78 <https://github.com/bluesky/bluesky-adaptive/issues/78>`_).
+
+`Full Changelog <https://github.com/bluesky/bluesky-adaptive/compare/v1.0.0...v1.0.1>`__
+
 v1.0.0 (2026-10-26)
 -------------------
 

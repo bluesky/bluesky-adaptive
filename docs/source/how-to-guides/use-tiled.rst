@@ -160,10 +160,28 @@ Configure an agent
         objectives=[objective],
         evaluation_function=TiledEvaluation(tiled_client=tiled_client),
     )
+    # Store the agent's optimization runs in Tiled too
+    agent.subscribe(tiled_writer)
     RE(agent.optimize())
-    server.close()
 
 .. testoutput::
    :hide:
 
    ...
+
+Find an agent's optimization runs
+---------------------------------
+
+Search for the agent's ``optimization_uid``:
+
+.. testcode::
+
+    from tiled.queries import Key
+
+    runs = tiled_client.search(Key("start.bluesky-adaptive.optimization_uid") == agent.optimization_uid)
+    print([run.start["plan_name"] for run in runs.values()])
+    server.close()
+
+.. testoutput::
+
+   ['optimize']
