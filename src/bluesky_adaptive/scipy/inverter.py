@@ -38,6 +38,8 @@ class InteractiveOptimizer(Optimizer):
         self._params: list[str] = [dof.parameter_name for dof in config.dofs]
         self._increment: int = 0
         self._objective: Objective = config.objective
+        # SciPy only minimizes, so an objective to maximize is negated on the way in and out
+        self._sign = 1 if config.objective.minimize else -1
         self.force_resiliance = False  # kinda hidden for now
         self._scale = np.ones(len(config.dofs))
         self._active: dict[int, _Request] = OrderedDict()
@@ -178,7 +180,7 @@ class InteractiveOptimizer(Optimizer):
                 if not self.force_resiliance:
                     raise ValueError("optimizer did not expect to receive an update")
                 continue
-            self._active.pop(res[ID_KEY]).future.set_result(y)
+            self._active.pop(res[ID_KEY]).future.set_result(self._sign * y)
 
     def get_best_points(self) -> list[tuple[Any, Mapping, Mapping]]:
         """
@@ -206,7 +208,7 @@ class InteractiveOptimizer(Optimizer):
         cart = [
             result.nit - 1,
             cast(Mapping, dict(zip(self._params, vector, strict=True))),
-            cast(Mapping, {self._objective.name: result.fun}),
+            cast(Mapping, {self._objective.name: self._sign * result.fun}),
         ]
         return cart
 

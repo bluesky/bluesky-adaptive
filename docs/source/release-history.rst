@@ -159,6 +159,8 @@ Bug Fixes
   received an unknown ``max_iter`` option instead, which SciPy ignored with an ``OptimizeWarning``.
   ``ScipyCFG.max_iter`` defaults to ``None``, SciPy's own limit, instead of a ``100`` that was never applied
   (`#113 <https://github.com/bluesky/bluesky-adaptive/issues/113>`_).
+* The SciPy backend maximizes objectives declared with ``minimize=False`` instead of minimizing them
+  (`#119 <https://github.com/bluesky/bluesky-adaptive/issues/119>`_).
 
 v1.0.1 (2026-11-07)
 -------------------

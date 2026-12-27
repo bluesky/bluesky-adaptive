@@ -399,7 +399,7 @@ def test_get_best_points_final_preferred(optimizer_prep):
     )
     optimizer_prep.final = ScipyResult(
         x=[7.0, -5.0],
-        fun=0.9,
+        fun=-0.9,  # SciPy minimizes the negated objective
         nit=10,
         status=0,
     )
@@ -455,3 +455,28 @@ def test_callback_updates():
     opt.ingest([opt.suggest()[0] | {objective.name: -1}])
     assert opt.intermediate is best  # make sure it only keeps the best
     opt.close()
+
+
+@pytest.mark.parametrize("minimize, sign", [(True, 1), (False, -1)])
+@pytest.mark.parametrize("wrapper, algorithm", [(Minimize, SCP.NELDER_MEAD), (SHGO, SCP.Default)])
+def test_scipy_optimizer_follows_objective_direction(minimize, sign, wrapper, algorithm):
+    """The optimum at x=3 is found, and reported with its own sign, in both directions."""
+    dof = RangeDOF(actuator=MovableSignal(name="x"), bounds=(0, 10), parameter_type="float")
+    config = ScipyCFG(
+        dofs=[dof],
+        objective=Objective(name="y", minimize=minimize),
+        optimizer=algorithm,
+        initial=[5.0],
+        max_iter=100,
+    )
+    with InteractiveOptimizer(wrapper(config), timeout=5) as opt:
+        for _ in range(500):
+            try:
+                points = opt.suggest(1)
+            except RuntimeError:  # raised once SciPy has converged
+                break
+            opt.ingest([{ID_KEY: p[ID_KEY], "y": sign * ((p["x"] - 3) ** 2 + 1)} for p in points])
+        _, parameters, outcomes = opt.get_best_points()
+
+    assert parameters["x"] == pytest.approx(3, abs=1e-2)
+    assert outcomes["y"] == pytest.approx(sign, abs=1e-3)
