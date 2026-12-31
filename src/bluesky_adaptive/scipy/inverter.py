@@ -1,5 +1,6 @@
 """Core Scipy optimizer porting scipy algorithms."""
 
+import inspect
 from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import FIRST_EXCEPTION, Future, wait
 from contextlib import suppress
@@ -70,7 +71,7 @@ class InteractiveOptimizer(Optimizer):
             self.close()
 
         self.SUGGESTION_TIMEOUT = timeout
-        self._intermediate, self._final = self._final, None
+        self._intermediate, self._final = self._final or self._intermediate, None
 
         self._scale: np.ndarray = np.broadcast_to(
             1.0 if config.rescale is None else config.rescale, len(config.dofs)
@@ -88,7 +89,7 @@ class InteractiveOptimizer(Optimizer):
         _thread_start = self._thread_start = Event()
         mini_worker = self._instance(_queue, _thread_monitor, _thread_start, kw=kw)
 
-        self._t = Thread(target=mini_worker, name="optimizer")
+        self._t = Thread(target=mini_worker, name="optimizer", daemon=True)
         self._t.start()
         if not self._thread_start.wait(timeout=5 * self.POLL_TIMEOUT):
             raise self._thread_monitor.exception(timeout=self.POLL_TIMEOUT) or TimeoutError("thread failed to join in time")
@@ -237,6 +238,10 @@ class InteractiveOptimizer(Optimizer):
 
         def map(fn, iterable, *extras, **kwargs):
             """Cooperative thread that defers evaluation of cost calls by optimizer to the run engine."""
+            sig = inspect.signature(fn)
+            if 'x' != next(iter(sig.parameters)):  # decidedly not the cost fun (thanks SHGO)
+                return [fn(y) for y in iterable]
+
             reqs = []
             for x in iterable:
                 future = Future()
@@ -254,7 +259,7 @@ class InteractiveOptimizer(Optimizer):
 
         def cost(x):
             """Single mode backup to map when multithread interface is not present."""
-            return map(None, [x])[0]
+            return map(lambda x: ..., [x])[0]
 
         def mini_worker():
             try:
