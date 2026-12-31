@@ -50,6 +50,8 @@ class InteractiveOptimizer(Optimizer):
         self.POLL_TIMEOUT = 0.05
         self._params: list[str] = [dof.name for dof in config.dofs]
         self._objective: Objective = config.objective
+        # SciPy only minimizes, so an objective to maximize is negated on the way in and out
+        self._sign = 1 if config.objective.minimize else -1
         self._scale: np.ndarray = np.broadcast_to(
             1.0 if config.rescale is None else config.rescale, len(config.dofs)
         ).astype(float)
@@ -154,7 +156,7 @@ class InteractiveOptimizer(Optimizer):
             y = res[self._objective.name]
             req = self._active.get(res[ID_KEY], None)
             if req and not (future := req.future).done():
-                future.set_result(y)
+                future.set_result(self._sign * y)
             elif not self.FORCE_RESILIANCE:
                 raise ValueError("optimizer did not expect to receive an update")
 
@@ -196,7 +198,7 @@ class InteractiveOptimizer(Optimizer):
             raise ValueError("no optimization epoch has been recorded")
 
         _id = result.nit or result.ind if result.ind == -1 else result.ind  # guard for synthetic optimals
-        return [(_id, self._parametrize(result.x), {self._objective.name: result.fun})]
+        return [(_id, self._parametrize(result.x), {self._objective.name: self._sign * result.fun})]
 
     def close(self):
         """Clear out futures to allow cleanup of threads."""

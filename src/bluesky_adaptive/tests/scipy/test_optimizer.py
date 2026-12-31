@@ -1,9 +1,8 @@
 import pytest
 from scipy.optimize import OptimizeResult
 
-from bluesky_adaptive.ax import Objective, RangeDOF
 from bluesky_adaptive.protocols import ID_KEY
-from bluesky_adaptive.scipy.configs import SCP, ScipyCFG
+from bluesky_adaptive.scipy.configs import SCP, Objective, RangeDOF, ScipyCFG
 from bluesky_adaptive.scipy.inverter import InteractiveOptimizer
 from bluesky_adaptive.scipy.normalizers import SHGO, DualAnnealing, InnerOptimizer, Minimize, ScipyResult
 
@@ -359,3 +358,28 @@ def test_callback_updates(system_components, fake_optimizer):
             curr = opt.get_best_points()[0]
             assert curr[0] == cb.nit
             opt.ingest([sugg | {objective.name: -1} for sugg in suggestions])
+
+
+@pytest.mark.parametrize("minimize, sign", [(True, 1), (False, -1)])
+@pytest.mark.parametrize("wrapper, algorithm", [(Minimize, SCP.NELDER_MEAD), (SHGO, SCP.Default)])
+def test_scipy_optimizer_follows_objective_direction(minimize, sign, wrapper, algorithm):
+    """The optimum at x=3 is found, and reported with its own sign, in both directions."""
+    dof = RangeDOF(actuator=MovableSignal(name="x"), bounds=(0, 10), parameter_type="float")
+    config = ScipyCFG(
+        dofs=[dof],
+        objective=Objective(name="y", minimize=minimize),
+        optimizer=algorithm,
+        initial=[5.0],
+        max_iter=100,
+    )
+    with InteractiveOptimizer(wrapper(config), timeout=5) as opt:
+        for _ in range(500):
+            try:
+                points = opt.suggest(1)
+            except RuntimeError:  # raised once SciPy has converged
+                break
+            opt.ingest([{ID_KEY: p[ID_KEY], "y": sign * ((p["x"] - 3) ** 2 + 1)} for p in points])
+        _, parameters, outcomes = opt.get_best_points()[0]
+
+    assert parameters["x"] == pytest.approx(3, abs=1e-2)
+    assert outcomes["y"] == pytest.approx(sign, abs=1e-3)

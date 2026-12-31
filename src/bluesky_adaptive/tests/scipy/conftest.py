@@ -32,7 +32,7 @@ def system_components():
     readable = ReadableSignal(name="test_readable")
     dof1 = RangeDOF(actuator=movable1, bounds=(0, 10), parameter_type="float")
     dof2 = RangeDOF(actuator=movable2, bounds=(0, 10), parameter_type="float")
-    objective = Objective(name="test_objective", minimize=False)
+    objective = Objective(name="test_objective", minimize=True)
     return ([movable1, movable2], [readable], [dof1, dof2], objective)
 
 
