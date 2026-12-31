@@ -48,7 +48,7 @@ class InteractiveOptimizer(Optimizer):
         self.optimizer = optimizer
         self.FORCE_RESILIANCE = False
         self.POLL_TIMEOUT = 0.05
-        self._params: list[str] = [dof.name for dof in config.dofs]
+        self._params: list[str] = [getattr(dof, "parameter_name", dof.name) for dof in config.dofs]
         self._objective: Objective = config.objective
         # SciPy only minimizes, so an objective to maximize is negated on the way in and out
         self._sign = 1 if config.objective.minimize else -1
