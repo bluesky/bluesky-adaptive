@@ -241,7 +241,7 @@ class InteractiveOptimizer(Optimizer):
         def map(fn, iterable, *extras, **kwargs):
             """Cooperative thread that defers evaluation of cost calls by optimizer to the run engine."""
             sig = inspect.signature(fn)
-            if 'x' != next(iter(sig.parameters)):  # decidedly not the cost fun (thanks SHGO)
+            if "x" != next(iter(sig.parameters)):  # decidedly not the cost fun (thanks SHGO)
                 return [fn(y) for y in iterable]
 
             reqs = []
