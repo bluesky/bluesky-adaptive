@@ -512,15 +512,14 @@ def test_ax_optimizer_describes_the_current_search_space_and_each_metric_with_it
     optimizer = _recorded_optimizer()
     optimizer.reconfigure_search_space({"x": (-4.0, 4.0)})
 
-    data_keys = optimizer.describe_points()
+    parameter_keys, outcome_keys = optimizer.describe_points()
 
-    assert set(data_keys) == {"x", "n", "mode", "y", "y_sem", "c", "c_sem"}
-    assert data_keys["x"]["limits"] == {"control": {"low": -4.0, "high": 4.0}}
-    assert (data_keys["n"]["dtype"], data_keys["n"]["limits"]) == ("integer", {"control": {"low": 0, "high": 3}})
-    assert (data_keys["mode"]["dtype"], data_keys["mode"]["choices"]) == ("string", ["fast", "fine"])
-    assert {(data_keys[field]["dtype"], tuple(data_keys[field]["shape"])) for field in ("y", "y_sem", "c", "c_sem")} == {
-        ("number", ())
-    }
+    assert set(parameter_keys) == {"x", "n", "mode"}
+    assert set(outcome_keys) == {"y", "y_sem", "c", "c_sem"}
+    assert parameter_keys["x"]["limits"] == {"control": {"low": -4.0, "high": 4.0}}
+    assert (parameter_keys["n"]["dtype"], parameter_keys["n"]["limits"]) == ("integer", {"control": {"low": 0, "high": 3}})
+    assert (parameter_keys["mode"]["dtype"], parameter_keys["mode"]["choices"]) == ("string", ["fast", "fine"])
+    assert {(data_key["dtype"], tuple(data_key["shape"])) for data_key in outcome_keys.values()} == {("number", ())}
 
 
 def test_ax_optimizer_reports_points_with_outcomes_parsed_as_ax_ingests_them():
@@ -541,14 +540,95 @@ def test_ax_optimizer_reports_points_with_outcomes_parsed_as_ax_ingests_them():
     assert "z" not in second_outcomes
 
 
-def test_ax_optimizer_rejects_a_metric_named_like_another_metrics_standard_error():
+def test_ax_optimizer_reports_parameters_as_ax_stores_them():
+    optimizer = _recorded_optimizer()
+    (suggestion,) = optimizer.register_suggestions([{"x": np.float64(0.5), "n": np.int64(2), "mode": "fast"}])
+
+    ((_, parameters, _),) = optimizer.report_points([suggestion], [{"_id": suggestion["_id"], "y": 1.0}])
+
+    assert parameters == optimizer.ax_client._experiment.trials[suggestion["_id"]].arm.parameters
+    assert [type(parameters[name]) for name in ("x", "n", "mode")] == [float, int, str]
+
+
+def test_ax_optimizer_lets_a_parameter_take_the_name_of_a_metric():
+    optimizer = AxOptimizer(
+        parameters=[RangeParameterConfig(name="x", bounds=(0.0, 1.0), parameter_type="float")],
+        objective="-y",
+    )
+    ((trial_index, _),) = optimizer.ax_client.get_next_trials(max_trials=1).items()
+    # Ax keeps a metric named like a parameter, and its summary shows the parameter under that name.
+    optimizer.ax_client.complete_trial(trial_index=trial_index, raw_data={"y": 1.0, "x": 0.99})
+
+    parameter_keys, outcome_keys = optimizer.describe_points()
+
+    assert set(parameter_keys) == {"x"}
+    assert set(outcome_keys) == {"y", "y_sem"}
+
+
+@pytest.mark.parametrize("outcome", [{"y_sem": 0.5, "y": (2.0, 0.1)}, {"y": (2.0, 0.1), "y_sem": 0.5}])
+def test_ax_optimizer_lets_a_metric_take_the_standard_error_field_of_another(outcome, caplog):
     optimizer = AxOptimizer(
         parameters=[RangeParameterConfig(name="x", bounds=(0.0, 1.0), parameter_type="float")],
         objective="-y",
         outcome_constraints=["y_sem <= 1"],
     )
+    (suggestion,) = optimizer.suggest()
 
-    with pytest.raises(ValueError, match="y_sem"):
+    with caplog.at_level("WARNING", logger="bluesky_adaptive.ax.optimizer"):
+        _, outcome_keys = optimizer.describe_points()
+    ((_, _, outcomes),) = optimizer.report_points([suggestion], [{"_id": suggestion["_id"], **outcome}])
+
+    assert set(outcome_keys) == {"y", "y_sem", "y_sem_sem"}
+    assert "['y']" in caplog.text
+    assert (outcomes["y"], outcomes["y_sem"]) == (2.0, 0.5)
+
+
+def _hierarchical_optimizer(*dependents: RangeParameterConfig | ChoiceParameterConfig) -> AxOptimizer:
+    return AxOptimizer(
+        parameters=[
+            ChoiceParameterConfig(
+                name="model",
+                values=["lin", "quad"],
+                parameter_type="str",
+                dependent_parameters={"lin": ["a"], "quad": [dependent.name for dependent in dependents]},
+            ),
+            RangeParameterConfig(name="a", bounds=(0, 5), parameter_type="int"),
+            *dependents,
+        ],
+        objective="-y",
+    )
+
+
+def test_ax_optimizer_reports_inactive_numeric_parameters_as_nan():
+    optimizer = _hierarchical_optimizer(RangeParameterConfig(name="b", bounds=(0.0, 1.0), parameter_type="float"))
+    suggestions = optimizer.register_suggestions([{"model": "lin", "a": 3}, {"model": "quad", "b": 0.5}])
+
+    parameter_keys, _ = optimizer.describe_points()
+    (_, lin, _), (_, quad, _) = optimizer.report_points(
+        suggestions, [{"_id": suggestion["_id"], "y": 1.0} for suggestion in suggestions]
+    )
+
+    assert {name: (parameter_keys[name]["dtype"], parameter_keys[name]["dtype_numpy"]) for name in ("a", "b")} == {
+        "a": ("number", "<f8"),
+        "b": ("number", "<f8"),
+    }
+    assert parameter_keys["a"]["limits"] == {"control": {"low": 0, "high": 5}}
+    assert (lin["model"], lin["a"], quad["model"], quad["b"]) == ("lin", 3, "quad", 0.5)
+    assert np.isnan(lin["b"]) and np.isnan(quad["a"])
+
+
+@pytest.mark.parametrize(
+    "dependent",
+    [
+        ChoiceParameterConfig(name="s", values=["u", "v"], parameter_type="str"),
+        ChoiceParameterConfig(name="s", values=[True, False], parameter_type="bool"),
+    ],
+    ids=["str", "bool"],
+)
+def test_ax_optimizer_cannot_describe_string_or_boolean_dependents(dependent):
+    optimizer = _hierarchical_optimizer(dependent)
+
+    with pytest.raises(ValueError, match="Parameter 's'"):
         optimizer.describe_points()
 
 

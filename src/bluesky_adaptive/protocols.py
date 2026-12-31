@@ -134,16 +134,16 @@ class Checkpointable(Protocol):
 
 @runtime_checkable
 class ReportsPoints(Protocol):
-    """An optimizer that reports evaluated points as structured parameters and outcomes."""
+    """An optimizer that describes and reports evaluated points; every reported point has every described field."""
 
-    def describe_points(self) -> dict[str, DataKey]:
+    def describe_points(self) -> tuple[dict[str, DataKey], dict[str, DataKey]]:
         """
-        Describe every parameter and outcome field that :meth:`report_points` reports.
+        Describe the fields of the points that :meth:`report_points` reports.
 
         Returns
         -------
-        dict[str, DataKey]
-            The data key of each field, keyed by field name.
+        tuple[dict[str, DataKey], dict[str, DataKey]]
+            The parameter and outcome data keys, keyed by field name, with no name in both.
         """
         ...
 
@@ -151,22 +151,19 @@ class ReportsPoints(Protocol):
         self, suggestions: Sequence[Mapping], outcomes: Sequence[Mapping]
     ) -> Sequence[tuple[Any, Mapping, Mapping]]:
         """
-        Report the parameters and outcomes of evaluated points, whether or not they have been ingested.
+        Report the parameters and outcomes of evaluated points.
 
         Parameters
         ----------
         suggestions : Sequence[Mapping]
             The evaluated suggestions, each with an ``"_id"``.
         outcomes : Sequence[Mapping]
-            Their outcomes, matched to the suggestions by ``"_id"``.
+            Their outcomes, matched by ``"_id"``.
 
         Returns
         -------
         Sequence[tuple[Any, Mapping, Mapping]]
-            For each suggestion, in order, a tuple of:
-              - the ``"_id"``
-              - its parameters
-              - its outcomes
+            For each suggestion, in order: its ``"_id"``, its parameters, and its outcomes.
         """
         ...
 
@@ -191,7 +188,8 @@ class Optimizer(Protocol):
     via Ax. Custom implementations are only needed for specialized optimization algorithms.
 
     The optimization plans and the Queue Server runner call ``suggest`` and ``ingest`` in a worker
-    thread, so they may block without stalling the RunEngine or the runner's event loop.
+    thread, so they may block without stalling the RunEngine or the runner's event loop. On
+    ``RE.stop()`` or ``RE.abort()``, a plan waits for the call to return.
 
     See Also
     --------
@@ -269,8 +267,8 @@ class EvaluationFunction(Protocol[_TUid_contra]):
     -----
     The evaluation function is called in a worker thread after data acquisition
     to compute outcomes, with the uid and suggestions passed positionally, so its
-    parameters may have any names. Give blocking data access a timeout: a callback that
-    has already started can continue running after the RunEngine aborts a plan.
+    parameters may have any names. Give blocking data access a timeout: ``RE.stop()`` and
+    ``RE.abort()`` wait for a started call to return.
     It uses the uid returned by the acquisition plan to retrieve or identify
     the relevant data and associate each acquired row with a suggestion by its
     ``"_id"``. The uid type is evaluator-defined; it may be a Bluesky run UID,
