@@ -17,6 +17,7 @@ class ScipyResult:
     fun: float
     nit: int
     status: int = 2
+    ind: int = -1
 
 
 class InnerOptimizer:
